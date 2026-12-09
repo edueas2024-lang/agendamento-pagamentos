@@ -548,6 +548,34 @@ app.post('/api/import', requireAuth, (req, res) => {
   res.json({ ok: true, imported: counts });
 });
 
+// ---------- exportação de backup ----------
+// GET /api/export — devolve TODOS os registros da equipe no MESMO formato que
+// POST /api/import aceita (valores em reais com vírgula, datas YYYY-MM-DD, hora HH:MM),
+// para o arquivo poder ser importado de volta e restaurar os dados.
+app.get('/api/export', requireAuth, (req, res) => {
+  const brl = (cents) => centsToReais(cents || 0).replace('.', ',');
+  const payments = db.prepare('SELECT person, city, phone, amount_cents, due_date, paid FROM payments ORDER BY due_date ASC, id ASC').all()
+    .map((p) => ({
+      person: p.person, city: p.city, phone: p.phone || '',
+      amount: brl(p.amount_cents), due_date: p.due_date, paid: !!p.paid,
+    }));
+  const registrations = db.prepare('SELECT person, city, phone, date, time, done FROM registrations ORDER BY date ASC, time ASC, id ASC').all()
+    .map((r) => ({
+      person: r.person, city: r.city, phone: r.phone || '',
+      date: r.date, time: r.time, done: !!r.done,
+    }));
+  const settlements = db.prepare('SELECT client, city, method1, amount1_cents, method2, amount2_cents, date, renewed_bag FROM settlements ORDER BY date DESC, id DESC').all()
+    .map((s) => {
+      const out = {
+        client: s.client, city: s.city, method1: s.method1,
+        amount1: brl(s.amount1_cents), date: s.date, renewed_bag: !!s.renewed_bag,
+      };
+      if (s.method2) { out.method2 = s.method2; out.amount2 = brl(s.amount2_cents); }
+      return out;
+    });
+  res.json({ payments, registrations, settlements });
+});
+
 // ---------- Google: status, OAuth, sync ----------
 app.get('/api/google/status', requireAuth, (req, res) => {
   const token = q.getToken.get();
