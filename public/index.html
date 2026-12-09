@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Agendamento de Pagamentos — Romance Favorita</title>
+<title>Gestão Romance — Romance Favorita</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="login-view" class="hidden">
   <div class="login-card">
     <div class="logo">💖 Romance Favorita</div>
-    <h1>Agendamento de Pagamentos</h1>
+    <h1>Gestão Romance</h1>
     <p class="muted">Entre com seu usuário da equipe ou crie sua conta.</p>
     <div class="login-tabs">
       <button id="tab-login" class="active" type="button">Entrar</button>
@@ -36,7 +36,7 @@
   <header>
     <div>
       <div class="logo">💖 Romance Favorita</div>
-      <h1>Agendamento de Pagamentos</h1>
+      <h1>Gestão Romance</h1>
     </div>
     <div class="user-chip">
       <span id="user-name"></span>
@@ -74,7 +74,7 @@
   <section id="backup-panel" class="card">
     <div class="row between">
       <strong>💾 Backup</strong>
-      <span class="badge">Pagamentos • Cadastros • Acertos</span>
+      <span class="badge">Débitos • Cadastros • Acertos</span>
     </div>
     <p class="muted small">Baixe uma cópia de todos os registros da equipe. Guarde o arquivo em lugar seguro — ele serve para restaurar os dados se o servidor for reiniciado.</p>
     <div class="row gap">
@@ -86,7 +86,7 @@
   </section>
 
   <nav class="tabs">
-    <button data-tab="payments" class="active" type="button">Pagamentos</button>
+    <button data-tab="payments" class="active" type="button">Débitos</button>
     <button data-tab="registrations" type="button">Cadastros</button>
     <button data-tab="settlements" type="button">Acertos</button>
   </nav>
@@ -101,11 +101,11 @@
     <div class="toolbar">
       <input id="pay-search" type="search" placeholder="Buscar por nome ou cidade…">
       <select id="pay-city-filter"><option value="">Todas as cidades</option></select>
-      <button id="pay-new-btn" class="btn primary" type="button">+ Novo pagamento</button>
+      <button id="pay-new-btn" class="btn primary" type="button">+ Novo débito</button>
       <button id="pay-lookup-btn" class="btn small" type="button">Buscar telefones nos Contatos</button>
     </div>
     <form id="pay-form" class="card hidden">
-      <h2>Novo pagamento</h2>
+      <h2>Novo débito</h2>
       <label>Pessoa <input name="person" required></label>
       <label>Cidade <input name="city" required list="cities-list" placeholder="Ex.: Teresina"></label>
       <label>Telefone / WhatsApp <input name="phone" placeholder="(86) 99999-0000 — opcional"></label>
@@ -151,7 +151,7 @@
       <div class="sum"><span>Não renovaram</span><strong id="stl-not-renewed">0</strong></div>
     </div>
     <div class="toolbar">
-      <select id="stl-city-filter"><option value="">Todas as cidades</option></select>
+      <select id="stl-city-filter"><option value="">Todas as cidades</option></select><select id="stl-week-filter"><option value="">Todas as semanas</option></select>
       <button id="stl-new-btn" class="btn primary" type="button">+ Novo acerto</button>
     </div>
     <form id="stl-form" class="card hidden">
@@ -177,7 +177,7 @@
         </select>
       </label>
       <label>Valor da 2ª forma (R$) <input name="amount2" inputmode="decimal" placeholder="0,00"></label>
-      <label>Data do acerto <input name="date" type="date" required></label>
+      <label>Data do acerto <input name="date" type="date" required></label><label>Semana <input name="week" type="text" required placeholder="Ex.: 08 a 14/12"></label>
       <fieldset>
         <legend>Renovou a sacola?</legend>
         <label class="inline"><input type="radio" name="renewed_bag" value="1" required> Sim</label>
