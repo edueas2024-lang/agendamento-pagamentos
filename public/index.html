@@ -18,13 +18,13 @@
     </div>
     <form id="login-form">
       <label>Usuário <input name="username" required autocomplete="username"></label>
-      <label>Senha <input name="password" type="password" required autocomplete="current-password"></label>
+      <label>Senha <span class="password-field"><input name="password" type="password" required autocomplete="current-password"><button class="eye-btn" type="button" aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label>
       <button class="btn primary" type="submit">Entrar</button>
     </form>
     <form id="register-form" class="hidden">
       <label>Nome <input name="name" required autocomplete="name"></label>
       <label>Usuário <input name="username" required autocomplete="username"></label>
-      <label>Senha <input name="password" type="password" required minlength="4" autocomplete="new-password"></label>
+      <label>Senha <span class="password-field"><input name="password" type="password" required minlength="4" autocomplete="new-password"><button class="eye-btn" type="button" aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label>
       <button class="btn primary" type="submit">Criar conta</button>
       <p class="muted small">Depois que a primeira conta existir, só quem já está dentro pode criar contas novas para a equipe.</p>
     </form>
@@ -40,7 +40,7 @@
     </div>
     <div class="user-chip">
       <span id="user-name"></span>
-      <button id="new-user-btn" class="btn small" type="button">Criar conta</button>
+      <button id="new-user-btn" class="btn small" type="button">Criar conta</button> <button id="change-password-btn" class="btn small" type="button">Trocar senha</button>
       <button id="logout-btn" class="btn small" type="button">Sair</button>
     </div>
   </header>
@@ -49,7 +49,7 @@
     <h2>Criar conta da equipe</h2>
     <label>Nome <input name="name" required autocomplete="name"></label>
     <label>Usuário <input name="username" required autocomplete="username"></label>
-    <label>Senha <input name="password" type="password" required minlength="4" autocomplete="new-password"></label>
+    <label>Senha <span class="password-field"><input name="password" type="password" required minlength="4" autocomplete="new-password"><button class="eye-btn" type="button" aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label>
     <div class="row gap">
       <button class="btn primary" type="submit">Criar conta</button>
       <button class="btn" type="button" data-cancel="new-user-form">Cancelar</button>
@@ -57,7 +57,7 @@
     <p id="new-user-msg" class="muted small"></p>
   </form>
 
-  <section id="google-panel" class="card">
+  <form id="change-password-form" class="card hidden"><h2>Trocar senha</h2><label>Senha atual <span class="password-field"><input name="current_password" type="password" required autocomplete="current-password"><button class="eye-btn" type="button" aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label><label>Nova senha <span class="password-field"><input name="new_password" type="password" required minlength="4" autocomplete="new-password"><button class="eye-btn" type="button" aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label><label>Confirmar nova senha <span class="password-field"><input name="confirm_password" type="password" required minlength="4" autocomplete="new-password"><button class="eye-btn" type="button" aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label><div class="row gap"><button class="btn primary" type="submit">Salvar nova senha</button><button class="btn" type="button" data-cancel="change-password-form">Cancelar</button></div><p id="change-password-msg" class="muted small"></p></form><section id="google-panel" class="card">
     <div class="row between">
       <strong>📅 Google Agenda</strong>
       <span id="google-status" class="badge">Verificando…</span>
