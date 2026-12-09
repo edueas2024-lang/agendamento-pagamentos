@@ -82,6 +82,30 @@ $('#logout-btn').addEventListener('click', async () => {
   currentUser = null; showLogin();
 });
 
+// ---------- criar conta da equipe (dentro do app) ----------
+// Quem já está dentro cria a conta de outro membro da equipe sem sair:
+// a sessão continua sendo de quem criou (o servidor só entra com o
+// usuário novo quando ninguém estava logado, na primeira conta).
+$('#new-user-btn').addEventListener('click', () => {
+  const f = $('#new-user-form');
+  f.reset();
+  $('#new-user-msg').textContent = '';
+  f.classList.remove('hidden');
+  f.scrollIntoView({ behavior: 'smooth' });
+});
+$('#new-user-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const fd = new FormData(f);
+  try {
+    const { user } = await api('/api/auth/register', { method: 'POST', body: { name: fd.get('name'), username: fd.get('username'), password: fd.get('password') } });
+    f.classList.add('hidden');
+    f.reset();
+    $('#new-user-msg').textContent = '';
+    toast(`Conta de ${user.name} criada ✓`);
+  } catch (err) { $('#new-user-msg').textContent = err.message; }
+});
+
 // ---------- abas ----------
 $$('.tabs button').forEach((b) => b.addEventListener('click', () => {
   $$('.tabs button').forEach((x) => x.classList.remove('active'));
