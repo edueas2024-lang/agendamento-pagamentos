@@ -136,6 +136,45 @@ $('#google-sync-btn').addEventListener('click', async () => {
   } catch (err) { $('#google-msg').textContent = err.message; }
 });
 
+// ---------- Backup ----------
+// Exportar: baixa todos os registros (pagamentos, cadastros e acertos) como
+// backup-AAAA-MM-DD.json, no mesmo formato que POST /api/import aceita.
+// Importar: escolhe um arquivo de backup e envia para POST /api/import.
+$('#export-btn').addEventListener('click', async () => {
+  try {
+    const res = await fetch('/api/export');
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      throw new Error(d.error || 'Erro ao exportar o backup');
+    }
+    const data = await res.json();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    a.href = url;
+    a.download = `backup-${today}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    $('#backup-msg').textContent = `Backup baixado ✓ (${data.payments.length} pagamento(s), ${data.registrations.length} cadastro(s), ${data.settlements.length} acerto(s)). Guarde o arquivo em lugar seguro.`;
+  } catch (err) { $('#backup-msg').textContent = err.message; }
+});
+$('#import-btn').addEventListener('click', () => $('#import-file').click());
+$('#import-file').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const r = await api('/api/import', { method: 'POST', body: data });
+    $('#backup-msg').textContent = `Backup restaurado ✓ (${r.imported.payments} pagamento(s), ${r.imported.registrations} cadastro(s), ${r.imported.settlements} acerto(s) importados).`;
+    toast('Backup importado ✓');
+    loadPayments(); loadRegistrations(); loadSettlements();
+  } catch (err) { $('#backup-msg').textContent = 'Falha ao importar o backup: ' + err.message; }
+  e.target.value = '';
+});
+
 // ---------- Pagamentos ----------
 function fillCityFilter(sel) {
   const cur = sel.value;
