@@ -50,7 +50,7 @@ header h1 { margin: 0; }
 .toolbar input[type="search"], .toolbar select { flex: 1 1 140px; }
 input, select { width: 100%; padding: 11px; border: 1px solid var(--border); border-radius: 10px; font-size: 15px; background: #fff; }
 label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
-label input, label select { margin-top: 4px; font-weight: 400; }
+label input, label select{margin-top:4px;font-weight:400;} .password-field{position:relative;display:flex;align-items:center;margin-top:4px;} .password-field input{margin-top:0;padding-right:44px;} .eye-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:none;font-size:18px;line-height:1;padding:6px 8px;cursor:pointer;} .eye-btn.showing{opacity:.55;} { margin-top: 4px; font-weight: 400; }
 label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0 16px 0 0; font-weight: 400; }
 label.inline input { width: auto; }
 fieldset { border: 1px solid var(--border); border-radius: 10px; margin: 0 0 10px; padding: 10px; }
