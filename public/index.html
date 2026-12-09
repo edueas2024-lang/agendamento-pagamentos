@@ -40,9 +40,22 @@
     </div>
     <div class="user-chip">
       <span id="user-name"></span>
+      <button id="new-user-btn" class="btn small" type="button">Criar conta</button>
       <button id="logout-btn" class="btn small" type="button">Sair</button>
     </div>
   </header>
+
+  <form id="new-user-form" class="card hidden">
+    <h2>Criar conta da equipe</h2>
+    <label>Nome <input name="name" required autocomplete="name"></label>
+    <label>Usuário <input name="username" required autocomplete="username"></label>
+    <label>Senha <input name="password" type="password" required minlength="4" autocomplete="new-password"></label>
+    <div class="row gap">
+      <button class="btn primary" type="submit">Criar conta</button>
+      <button class="btn" type="button" data-cancel="new-user-form">Cancelar</button>
+    </div>
+    <p id="new-user-msg" class="muted small"></p>
+  </form>
 
   <section id="google-panel" class="card">
     <div class="row between">
