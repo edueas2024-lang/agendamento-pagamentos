@@ -58,6 +58,20 @@
     <p id="google-msg" class="muted small"></p>
   </section>
 
+  <section id="backup-panel" class="card">
+    <div class="row between">
+      <strong>💾 Backup</strong>
+      <span class="badge">Pagamentos • Cadastros • Acertos</span>
+    </div>
+    <p class="muted small">Baixe uma cópia de todos os registros da equipe. Guarde o arquivo em lugar seguro — ele serve para restaurar os dados se o servidor for reiniciado.</p>
+    <div class="row gap">
+      <button id="export-btn" class="btn small" type="button">Exportar backup</button>
+      <button id="import-btn" class="btn small" type="button">Importar backup</button>
+      <input id="import-file" type="file" accept="application/json,.json" class="hidden">
+    </div>
+    <p id="backup-msg" class="muted small"></p>
+  </section>
+
   <nav class="tabs">
     <button data-tab="payments" class="active" type="button">Pagamentos</button>
     <button data-tab="registrations" type="button">Cadastros</button>
