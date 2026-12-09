@@ -105,7 +105,7 @@ function withCreator(rows) {
   return rows.map((r) => ({ ...r, created_by_name: r.created_by_name || null }));
 }
 const q = {
-  userByUsername: db.prepare('SELECT * FROM users WHERE username = ?'),
+  userByUsername: db.prepare('SELECT * FROM users WHERE username = ?'),  updatePassword: db.prepare('UPDATE users SET password_hash = ? WHERE id = ?'),
   userById: db.prepare('SELECT id, name, username, created_at FROM users WHERE id = ?'),
   userCount: db.prepare('SELECT COUNT(*) AS n FROM users'),
   insertUser: db.prepare('INSERT INTO users (name, username, password_hash) VALUES (?, ?, ?)'),
@@ -294,7 +294,7 @@ app.post('/api/auth/login', (req, res) => {
   req.session.userId = user.id;
   res.json({ ok: true, user: publicUser(q.userById.get(user.id)) });
 });
-app.post('/api/auth/logout', (req, res) => {
+app.post('/api/change-password', requireAuth, (req, res) => { const { current_password, new_password, confirm_password } = req.body || {}; if (!current_password || !new_password || !confirm_password) return res.status(400).json({ error: 'Preencha a senha atual, a nova senha e a confirmação.' }); const user = q.userByUsername.get(req.session.username); if (!user) return res.status(401).json({ error: 'Sessão expirada. Faça login novamente.' }); if (!bcrypt.compareSync(current_password, user.password_hash)) return res.status(400).json({ error: 'Senha atual incorreta.' }); if (String(new_password).length < 4) return res.status(400).json({ error: 'A nova senha precisa ter ao menos 4 caracteres.' }); if (new_password !== confirm_password) return res.status(400).json({ error: 'A nova senha e a confirmação não conferem.' }); q.updatePassword.run(bcrypt.hashSync(new_password, 10), user.id); res.json({ ok: true }); }); app.post('/api/auth/logout', (req, res) => {
   req.session.destroy(() => res.json({ ok: true }));
 });
 app.get('/api/auth/me', (req, res) => {
