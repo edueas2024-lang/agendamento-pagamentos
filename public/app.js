@@ -32,7 +32,7 @@ async function api(path, opts = {}) {
   return data;
 }
 
-// ---------- auth ----------
+function resetEyeButtons(form) { form.querySelectorAll('.eye-btn').forEach((btn) => { const input = btn.parentElement.querySelector('input'); if (input) input.type = 'password'; btn.classList.remove('showing'); btn.textContent = '👁'; btn.setAttribute('aria-label', 'Mostrar senha'); btn.title = 'Mostrar senha'; }); } $$('.eye-btn').forEach((btn) => btn.addEventListener('click', () => { const input = btn.parentElement.querySelector('input'); if (!input) return; const showing = input.type === 'text'; input.type = showing ? 'password' : 'text'; btn.classList.toggle('showing', !showing); btn.textContent = showing ? '👁' : '🙈'; btn.setAttribute('aria-label', showing ? 'Mostrar senha' : 'Ocultar senha'); btn.title = showing ? 'Mostrar senha' : 'Ocultar senha'; })); // ---------- auth ----------
 function showLogin() {
   $('#login-view').classList.remove('hidden');
   $('#app-view').classList.add('hidden');
@@ -86,7 +86,7 @@ $('#logout-btn').addEventListener('click', async () => {
 // Quem já está dentro cria a conta de outro membro da equipe sem sair:
 // a sessão continua sendo de quem criou (o servidor só entra com o
 // usuário novo quando ninguém estava logado, na primeira conta).
-$('#new-user-btn').addEventListener('click', () => {
+$('#change-password-btn').addEventListener('click', () => { const f = $('#change-password-form'); f.reset(); resetEyeButtons(f); $('#change-password-msg').textContent = ''; f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); $('#change-password-form').addEventListener('submit', async (e) => { e.preventDefault(); const f = e.target; const msg = $('#change-password-msg'); msg.textContent = ''; const fd = new FormData(f); try { await api('/api/change-password', { method: 'POST', body: { current_password: fd.get('current_password'), new_password: fd.get('new_password'), confirm_password: fd.get('confirm_password') } }); f.reset(); resetEyeButtons(f); f.classList.add('hidden'); toast('Senha alterada ✓'); } catch (err) { msg.textContent = err.message; } }); $('#new-user-btn').addEventListener('click', () => {
   const f = $('#new-user-form');
   f.reset();
   $('#new-user-msg').textContent = '';
