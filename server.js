@@ -275,10 +275,14 @@ app.post('/api/auth/register', (req, res) => {
     return res.status(403).json({ error: 'Já existe usuário cadastrado. Peça a um usuário da equipe para criar sua conta (depois de entrar).' });
   }
   if (q.userByUsername.get(username)) return res.status(400).json({ error: 'Esse usuário já existe.' });
+  const wasLoggedIn = !!req.session.userId;
   const hash = bcrypt.hashSync(password, 10);
   const info = q.insertUser.run(name.trim(), username.trim(), hash);
   const user = q.userById.get(info.lastInsertRowid);
-  req.session.userId = user.id;
+  // Só entra automaticamente com o usuário novo quando ninguém estava
+  // logado (primeira conta). Quem já está dentro e cria outra conta
+  // continua logado como quem criou.
+  if (!wasLoggedIn) req.session.userId = user.id;
   res.json({ ok: true, user: publicUser(user) });
 });
 app.post('/api/auth/login', (req, res) => {
