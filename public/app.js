@@ -1,4 +1,4 @@
-// Agendamento de Pagamentos — front-end (fetch API, sem build)
+// Gestão Romance — front-end (fetch API, sem build)
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 const CITIES = ['Caxias', 'Uruçuí', 'Teresina', 'União', 'Matões', 'Parnaíba'];
@@ -182,7 +182,7 @@ $('#export-btn').addEventListener('click', async () => {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    $('#backup-msg').textContent = `Backup baixado ✓ (${data.payments.length} pagamento(s), ${data.registrations.length} cadastro(s), ${data.settlements.length} acerto(s)). Guarde o arquivo em lugar seguro.`;
+    $('#backup-msg').textContent = `Backup baixado ✓ (${data.payments.length} débito(s), ${data.registrations.length} cadastro(s), ${data.settlements.length} acerto(s)). Guarde o arquivo em lugar seguro.`;
   } catch (err) { $('#backup-msg').textContent = err.message; }
 });
 $('#import-btn').addEventListener('click', () => $('#import-file').click());
@@ -192,14 +192,14 @@ $('#import-file').addEventListener('change', async (e) => {
   try {
     const data = JSON.parse(await file.text());
     const r = await api('/api/import', { method: 'POST', body: data });
-    $('#backup-msg').textContent = `Backup restaurado ✓ (${r.imported.payments} pagamento(s), ${r.imported.registrations} cadastro(s), ${r.imported.settlements} acerto(s) importados).`;
+    $('#backup-msg').textContent = `Backup restaurado ✓ (${r.imported.payments} débito(s), ${r.imported.registrations} cadastro(s), ${r.imported.settlements} acerto(s) importados).`;
     toast('Backup importado ✓');
     loadPayments(); loadRegistrations(); loadSettlements();
   } catch (err) { $('#backup-msg').textContent = 'Falha ao importar o backup: ' + err.message; }
   e.target.value = '';
 });
 
-// ---------- Pagamentos ----------
+// ---------- Débitos ----------
 function fillCityFilter(sel) {
   const cur = sel.value;
   sel.innerHTML = '<option value="">Todas as cidades</option>' + CITIES.map((c) => `<option>${c}</option>`).join('');
@@ -235,7 +235,7 @@ async function loadPayments() {
         <button class="btn" type="button" onclick="editPayment(${p.id})">Editar</button>
         <button class="btn danger" type="button" onclick="delPayment(${p.id})">Apagar</button>
       </div></div>`;
-  }).join('') : '<p class="empty">Nenhum pagamento por aqui ainda.</p>';
+  }).join('') : '<p class="empty">Nenhum débito por aqui ainda.</p>';
   window._payments = items;
 }
 function phoneStateText(state) {
@@ -248,7 +248,7 @@ $('#pay-search').addEventListener('input', loadPayments);
 $('#pay-city-filter').addEventListener('change', loadPayments);
 $('#pay-new-btn').addEventListener('click', () => {
   editing.payments = null;
-  $('#pay-form').querySelector('h2').textContent = 'Novo pagamento';
+  $('#pay-form').querySelector('h2').textContent = 'Novo débito';
   $('#pay-form').reset();
   $('#pay-form').classList.remove('hidden');
 });
@@ -259,13 +259,13 @@ $('#pay-form').addEventListener('submit', async (e) => {
   try {
     if (editing.payments) await api('/api/payments/' + editing.payments, { method: 'PATCH', body });
     else await api('/api/payments', { method: 'POST', body });
-    e.target.classList.add('hidden'); toast('Pagamento salvo ✓'); loadPayments();
+    e.target.classList.add('hidden'); toast('Débito salvo ✓'); loadPayments();
   } catch (err) { toast(err.message); }
 });
 $('#pay-lookup-btn').addEventListener('click', async () => {
   try {
     const r = await api('/api/payments/lookup-phones', { method: 'POST' });
-    toast(`${r.queued} pagamento(s) na fila de busca`); setTimeout(loadPayments, 3000);
+    toast(`${r.queued} débito(s) na fila de busca`); setTimeout(loadPayments, 3000);
   } catch (err) { toast(err.message); }
 });
 window.togglePaid = async (id, paid) => { await api('/api/payments/' + id, { method: 'PATCH', body: { paid: !!paid } }); loadPayments(); };
@@ -274,13 +274,13 @@ window.editPayment = (id) => {
   if (!p) return;
   editing.payments = id;
   const f = $('#pay-form');
-  f.querySelector('h2').textContent = 'Editar pagamento';
+  f.querySelector('h2').textContent = 'Editar débito';
   f.person.value = p.person; f.city.value = p.city; f.phone.value = p.phone || '';
   f.amount.value = (p.amount_cents / 100).toFixed(2).replace('.', ','); f.due_date.value = p.due_date;
   f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
 };
 window.delPayment = async (id) => {
-  if (!confirm('Apagar este pagamento?')) return;
+  if (!confirm('Apagar este débito?')) return;
   await api('/api/payments/' + id, { method: 'DELETE' }); loadPayments();
 };
 
@@ -346,11 +346,11 @@ window.delRegistration = async (id) => {
   await api('/api/registrations/' + id, { method: 'DELETE' }); loadRegistrations();
 };
 
-// ---------- Acertos ----------
-async function loadSettlements() {
-  const city = $('#stl-city-filter').value;
+function fillWeekFilter(weeks) { const sel = $('#stl-week-filter'); const cur = sel.value; sel.innerHTML = '<option value="">Todas as semanas</option>' + weeks.map((w) => '<option value="' + esc(w) + '">' + esc(w) + '</option>').join(''); if (weeks.includes(cur)) sel.value = cur; } // ---------- Acertos ----------
+function groupSettlementsByWeek(raw) { const out = {}; for (const c of Object.keys(raw)) { const byWeek = {}; for (const s of raw[c]) { const k = (s.week || '').trim(); (byWeek[k] = byWeek[k] || []).push(s); } for (const k of Object.keys(byWeek)) out[k ? c + ' — Semana de ' + k : c + ' — Semana não informada'] = byWeek[k]; } return out; } async function loadSettlements() {
+  const city = $('#stl-city-filter').value; const week = $('#stl-week-filter').value;
   const qs = new URLSearchParams({ city });
-  const { by_city, summary } = await api('/api/settlements?' + qs);
+  const { by_city: rawByCity, summary, weeks } = await api('/api/settlements?' + qs + (week ? '&week=' + encodeURIComponent(week) : '')); fillWeekFilter(weeks || []); const by_city = groupSettlementsByWeek(rawByCity);
   $('#stl-count').textContent = `${summary.count} acerto${summary.count === 1 ? '' : 's'}`;
   $('#stl-total').textContent = money(summary.total_cents);
   $('#stl-renewed').textContent = summary.renewed;
@@ -373,7 +373,7 @@ async function loadSettlements() {
       </div></div>`).join('')).join('') : '<p class="empty">Nenhum acerto por aqui ainda.</p>';
   window._settlements = Object.values(by_city).flat();
 }
-$('#stl-city-filter').addEventListener('change', loadSettlements);
+$('#stl-city-filter').addEventListener('change', loadSettlements); $('#stl-week-filter').addEventListener('change', loadSettlements);
 $('#stl-new-btn').addEventListener('click', () => {
   editing.settlements = null;
   $('#stl-form').querySelector('h2').textContent = 'Novo acerto';
@@ -384,7 +384,7 @@ $('#stl-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
   const body = {
-    client: f.get('client'), city: f.get('city'), method1: f.get('method1'),
+    client: f.get('client'), city: f.get('city'), week: f.get('week'), method1: f.get('method1'),
     amount1: f.get('amount1'), method2: f.get('method2') || null,
     amount2: f.get('amount2') || null, date: f.get('date'),
     renewed_bag: f.get('renewed_bag') === '1',
@@ -404,7 +404,7 @@ window.editSettlement = (id) => {
   f.client.value = s.client; f.city.value = s.city; f.method1.value = s.method1;
   f.amount1.value = (s.amount1_cents / 100).toFixed(2).replace('.', ',');
   f.method2.value = s.method2 || ''; f.amount2.value = s.amount2_cents ? (s.amount2_cents / 100).toFixed(2).replace('.', ',') : '';
-  f.date.value = s.date;
+  f.date.value = s.date; f.week.value = s.week || '';
   f.querySelector(`input[name="renewed_bag"][value="${s.renewed_bag ? 1 : 0}"]`).checked = true;
   f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
 };
