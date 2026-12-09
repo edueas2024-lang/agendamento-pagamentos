@@ -1,4 +1,4 @@
-/* Agendamento de Pagamentos — Romance Favorita (mobile-first, rosa) */
+/* Gestão Romance — Romance Favorita (mobile-first, rosa) */
 :root { --pink: #e91e63; --pink-dark: #c2185b; --pink-light: #fce4ec; --green: #25d366; --green-dark: #128c7e; --bg: #fff5f8; --card: #fff; --text: #333; --muted: #888; --border: #f0c6d4; --warn: #d32f2f; }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
@@ -22,7 +22,7 @@ h2 { font-size: 16px; margin: 0 0 10px; }
 #app-view { max-width: 720px; margin: 0 auto; padding: 12px 12px 40px; }
 header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin: 8px 0 12px; }
 header h1 { margin: 0; }
-.user-chip { display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+.user-chip { display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; } @media (max-width: 600px) { header { flex-wrap: wrap; row-gap: 8px; } header > div { flex: 1 1 100%; } .user-chip { flex-wrap: wrap; flex: 1 1 100%; white-space: normal; row-gap: 6px; } #user-name { flex-basis: 100%; } .user-chip .btn.small { padding: 6px 9px; font-size: 12px; } .login-card { padding: 20px; } body { overflow-x: hidden; } }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
 .row { display: flex; align-items: center; flex-wrap: wrap; }
 .row.between { justify-content: space-between; }
