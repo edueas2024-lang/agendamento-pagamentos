@@ -1,0 +1,357 @@
+// Agendamento de Pagamentos — front-end (fetch API, sem build)
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+const CITIES = ['Caxias', 'Uruçuí', 'Teresina', 'União', 'Matões', 'Parnaíba'];
+const METHODS = ['Pix', 'Cartão', 'Dinheiro', 'Vendas Plus'];
+
+let currentUser = null;
+let editing = { payments: null, registrations: null, settlements: null };
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+function money(cents) { return 'R$ ' + (cents / 100).toFixed(2).replace('.', ','); }
+function fmtDate(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Erro na requisição');
+  return data;
+}
+
+// ---------- auth ----------
+function showLogin() {
+  $('#login-view').classList.remove('hidden');
+  $('#app-view').classList.add('hidden');
+}
+function showApp() {
+  $('#login-view').classList.add('hidden');
+  $('#app-view').classList.remove('hidden');
+  $('#user-name').textContent = currentUser.name;
+  loadGoogleStatus();
+  loadPayments();
+  loadRegistrations();
+  loadSettlements();
+}
+async function checkMe() {
+  try {
+    const { user } = await api('/api/auth/me');
+    if (user) { currentUser = user; showApp(); }
+    else showLogin();
+  } catch { showLogin(); }
+}
+$('#tab-login').addEventListener('click', () => {
+  $('#tab-login').classList.add('active'); $('#tab-register').classList.remove('active');
+  $('#login-form').classList.remove('hidden'); $('#register-form').classList.add('hidden');
+});
+$('#tab-register').addEventListener('click', () => {
+  $('#tab-register').classList.add('active'); $('#tab-login').classList.remove('active');
+  $('#register-form').classList.remove('hidden'); $('#login-form').classList.add('hidden');
+});
+$('#login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    const { user } = await api('/api/auth/login', { method: 'POST', body: { username: f.get('username'), password: f.get('password') } });
+    currentUser = user; $('#login-error').textContent = ''; showApp();
+  } catch (err) { $('#login-error').textContent = err.message; }
+});
+$('#register-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    const { user } = await api('/api/auth/register', { method: 'POST', body: { name: f.get('name'), username: f.get('username'), password: f.get('password') } });
+    currentUser = user; $('#login-error').textContent = ''; showApp();
+  } catch (err) { $('#login-error').textContent = err.message; }
+});
+$('#logout-btn').addEventListener('click', async () => {
+  await api('/api/auth/logout', { method: 'POST' });
+  currentUser = null; showLogin();
+});
+
+// ---------- abas ----------
+$$('.tabs button').forEach((b) => b.addEventListener('click', () => {
+  $$('.tabs button').forEach((x) => x.classList.remove('active'));
+  b.classList.add('active');
+  $$('.tab-panel').forEach((p) => p.classList.add('hidden'));
+  $('#tab-' + b.dataset.tab).classList.remove('hidden');
+}));
+$$('[data-cancel]').forEach((b) => b.addEventListener('click', () => {
+  $('#' + b.dataset.cancel).classList.add('hidden');
+}));
+
+// ---------- Google ----------
+async function loadGoogleStatus() {
+  try {
+    const s = await api('/api/google/status');
+    const badge = $('#google-status');
+    if (!s.configured) {
+      badge.textContent = 'Não configurado';
+      badge.className = 'badge';
+      $('#google-info').textContent = 'O Google ainda não foi configurado neste servidor. O app funciona normalmente sem ele — só não sincroniza com a Agenda nem busca telefones nos Contatos. Veja o README para configurar.';
+      $('#google-connect-btn').disabled = true; $('#google-sync-btn').disabled = true;
+      return;
+    }
+    if (s.connected) {
+      badge.textContent = 'Conectado ✓';
+      badge.className = 'badge ok';
+      $('#google-info').textContent = `Conta: ${s.email || '—'} • Itens pendentes: ${s.pending}` +
+        (s.last_sync_at ? ` • Última sincronização: ${new Date(s.last_sync_at).toLocaleString('pt-BR')}` : ' • Nunca sincronizado') +
+        (s.last_error ? ` • Erro: ${s.last_error}` : '');
+      $('#google-disconnect-btn').classList.remove('hidden');
+    } else {
+      badge.textContent = 'Desconectado';
+      badge.className = 'badge warn';
+      $('#google-info').textContent = 'Conecte sua conta Google para sincronizar os agendamentos com a Agenda e buscar telefones nos Contatos.';
+      $('#google-disconnect-btn').classList.add('hidden');
+    }
+    $('#google-connect-btn').disabled = false; $('#google-sync-btn').disabled = false;
+  } catch { $('#google-status').textContent = 'Indisponível'; }
+}
+$('#google-connect-btn').addEventListener('click', () => { window.location.href = '/auth/google'; });
+$('#google-disconnect-btn').addEventListener('click', async () => {
+  await api('/api/google/disconnect', { method: 'POST' });
+  $('#google-msg').textContent = 'Google desconectado.';
+  loadGoogleStatus();
+});
+$('#google-sync-btn').addEventListener('click', async () => {
+  $('#google-msg').textContent = 'Sincronizando…';
+  try {
+    const r = await api('/api/google/sync-now', { method: 'POST' });
+    $('#google-msg').textContent = r.ok ? `Sincronização concluída: ${r.synced} enviado(s), ${r.failed} com falha.` : 'Falha: ' + (r.error || '');
+    loadGoogleStatus(); loadPayments(); loadRegistrations();
+  } catch (err) { $('#google-msg').textContent = err.message; }
+});
+
+// ---------- Pagamentos ----------
+function fillCityFilter(sel) {
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Todas as cidades</option>' + CITIES.map((c) => `<option>${c}</option>`).join('');
+  sel.value = cur;
+}
+fillCityFilter($('#pay-city-filter'));
+fillCityFilter($('#reg-city-filter'));
+fillCityFilter($('#stl-city-filter'));
+
+async function loadPayments() {
+  const search = $('#pay-search').value;
+  const city = $('#pay-city-filter').value;
+  const qs = new URLSearchParams({ search, city });
+  const { items, summary } = await api('/api/payments?' + qs);
+  $('#sum-receivable').textContent = money(summary.total_receivable_cents);
+  $('#sum-overdue').textContent = summary.overdue;
+  $('#sum-today').textContent = summary.due_today;
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  $('#pay-list').innerHTML = items.length ? items.map((p) => {
+    const overdue = !p.paid && p.due_date < today;
+    const dueToday = !p.paid && p.due_date === today;
+    return `<div class="item ${p.paid ? 'done' : ''}">
+      <div class="top"><div><div class="name">${esc(p.person)}</div><div class="city">${esc(p.city)}</div></div>
+      <div class="value">${money(p.amount_cents)}</div></div>
+      <div class="meta">Vencimento: ${fmtDate(p.due_date)}
+        ${p.paid ? ' <span class="tag green">Pago</span>' : overdue ? ' <span class="tag red">Vencido</span>' : dueToday ? ' <span class="tag">Vence hoje</span>' : ''}
+        ${p.sync_status === 'synced' ? ' <span class="tag">📅 Agenda</span>' : p.sync_status === 'failed' ? ' <span class="tag red">Falha na Agenda</span>' : ''}
+        <br>${p.phone ? '📞 ' + esc(p.phone) : phoneStateText(p.phone_state)}
+        <br>Agendado por: ${esc(p.created_by_name || '—')}</div>
+      <div class="actions">
+        ${p.whatsapp ? `<a class="btn wa" href="${p.whatsapp}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+        <button class="btn" type="button" onclick="togglePaid(${p.id}, ${p.paid ? 0 : 1})">${p.paid ? 'Desfazer pago' : 'Marcar pago'}</button>
+        <button class="btn" type="button" onclick="editPayment(${p.id})">Editar</button>
+        <button class="btn danger" type="button" onclick="delPayment(${p.id})">Apagar</button>
+      </div></div>`;
+  }).join('') : '<p class="empty">Nenhum pagamento por aqui ainda.</p>';
+  window._payments = items;
+}
+function phoneStateText(state) {
+  if (state === 'pending') return '🔎 Buscando telefone nos Contatos…';
+  if (state === 'not_found') return 'Telefone não encontrado nos Contatos';
+  if (state === 'error') return 'Falha ao buscar telefone';
+  return 'Sem telefone';
+}
+$('#pay-search').addEventListener('input', loadPayments);
+$('#pay-city-filter').addEventListener('change', loadPayments);
+$('#pay-new-btn').addEventListener('click', () => {
+  editing.payments = null;
+  $('#pay-form').querySelector('h2').textContent = 'Novo pagamento';
+  $('#pay-form').reset();
+  $('#pay-form').classList.remove('hidden');
+});
+$('#pay-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const body = { person: f.get('person'), city: f.get('city'), phone: f.get('phone'), amount: f.get('amount'), due_date: f.get('due_date') };
+  try {
+    if (editing.payments) await api('/api/payments/' + editing.payments, { method: 'PATCH', body });
+    else await api('/api/payments', { method: 'POST', body });
+    e.target.classList.add('hidden'); toast('Pagamento salvo ✓'); loadPayments();
+  } catch (err) { toast(err.message); }
+});
+$('#pay-lookup-btn').addEventListener('click', async () => {
+  try {
+    const r = await api('/api/payments/lookup-phones', { method: 'POST' });
+    toast(`${r.queued} pagamento(s) na fila de busca`); setTimeout(loadPayments, 3000);
+  } catch (err) { toast(err.message); }
+});
+window.togglePaid = async (id, paid) => { await api('/api/payments/' + id, { method: 'PATCH', body: { paid: !!paid } }); loadPayments(); };
+window.editPayment = (id) => {
+  const p = window._payments.find((x) => x.id === id);
+  if (!p) return;
+  editing.payments = id;
+  const f = $('#pay-form');
+  f.querySelector('h2').textContent = 'Editar pagamento';
+  f.person.value = p.person; f.city.value = p.city; f.phone.value = p.phone || '';
+  f.amount.value = (p.amount_cents / 100).toFixed(2).replace('.', ','); f.due_date.value = p.due_date;
+  f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
+};
+window.delPayment = async (id) => {
+  if (!confirm('Apagar este pagamento?')) return;
+  await api('/api/payments/' + id, { method: 'DELETE' }); loadPayments();
+};
+
+// ---------- Cadastros ----------
+async function loadRegistrations() {
+  const search = $('#reg-search').value;
+  const city = $('#reg-city-filter').value;
+  const qs = new URLSearchParams({ search, city });
+  const { items } = await api('/api/registrations?' + qs);
+  $('#reg-list').innerHTML = items.length ? items.map((r) => `
+    <div class="item ${r.done ? 'done' : ''}">
+      <div class="top"><div><div class="name">${esc(r.person)}</div><div class="city">${esc(r.city)}</div></div>
+      <div class="value">${fmtDate(r.date)} ${esc(r.time)}</div></div>
+      <div class="meta">${r.done ? '<span class="tag green">Realizado</span>' : '<span class="tag">Pendente</span>'}
+        ${r.sync_status === 'synced' ? ' <span class="tag">📅 Agenda</span>' : r.sync_status === 'failed' ? ' <span class="tag red">Falha na Agenda</span>' : ''}
+        <br>${r.phone ? '📞 ' + esc(r.phone) : phoneStateText(r.phone_state)}
+        <br>Agendado por: ${esc(r.created_by_name || '—')}</div>
+      <div class="actions">
+        ${r.whatsapp ? `<a class="btn wa" href="${r.whatsapp}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+        <button class="btn" type="button" onclick="toggleDone(${r.id}, ${r.done ? 0 : 1})">${r.done ? 'Desfazer' : 'Marcar realizado'}</button>
+        <button class="btn" type="button" onclick="editRegistration(${r.id})">Editar</button>
+        <button class="btn danger" type="button" onclick="delRegistration(${r.id})">Apagar</button>
+      </div></div>`).join('') : '<p class="empty">Nenhum cadastro por aqui ainda.</p>';
+  window._registrations = items;
+}
+$('#reg-search').addEventListener('input', loadRegistrations);
+$('#reg-city-filter').addEventListener('change', loadRegistrations);
+$('#reg-new-btn').addEventListener('click', () => {
+  editing.registrations = null;
+  $('#reg-form').querySelector('h2').textContent = 'Novo cadastro';
+  $('#reg-form').reset();
+  $('#reg-form').classList.remove('hidden');
+});
+$('#reg-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const body = { person: f.get('person'), city: f.get('city'), phone: f.get('phone'), date: f.get('date'), time: f.get('time') };
+  try {
+    if (editing.registrations) await api('/api/registrations/' + editing.registrations, { method: 'PATCH', body });
+    else await api('/api/registrations', { method: 'POST', body });
+    e.target.classList.add('hidden'); toast('Cadastro salvo ✓'); loadRegistrations();
+  } catch (err) { toast(err.message); }
+});
+$('#reg-lookup-btn').addEventListener('click', async () => {
+  try {
+    const r = await api('/api/registrations/lookup-phones', { method: 'POST' });
+    toast(`${r.queued} cadastro(s) na fila de busca`); setTimeout(loadRegistrations, 3000);
+  } catch (err) { toast(err.message); }
+});
+window.toggleDone = async (id, done) => { await api('/api/registrations/' + id, { method: 'PATCH', body: { done: !!done } }); loadRegistrations(); };
+window.editRegistration = (id) => {
+  const r = window._registrations.find((x) => x.id === id);
+  if (!r) return;
+  editing.registrations = id;
+  const f = $('#reg-form');
+  f.querySelector('h2').textContent = 'Editar cadastro';
+  f.person.value = r.person; f.city.value = r.city; f.phone.value = r.phone || '';
+  f.date.value = r.date; f.time.value = r.time;
+  f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
+};
+window.delRegistration = async (id) => {
+  if (!confirm('Apagar este cadastro?')) return;
+  await api('/api/registrations/' + id, { method: 'DELETE' }); loadRegistrations();
+};
+
+// ---------- Acertos ----------
+async function loadSettlements() {
+  const city = $('#stl-city-filter').value;
+  const qs = new URLSearchParams({ city });
+  const { by_city, summary } = await api('/api/settlements?' + qs);
+  $('#stl-count').textContent = `${summary.count} acerto${summary.count === 1 ? '' : 's'}`;
+  $('#stl-total').textContent = money(summary.total_cents);
+  $('#stl-renewed').textContent = summary.renewed;
+  $('#stl-not-renewed').textContent = summary.not_renewed;
+  const groups = Object.keys(by_city);
+  $('#stl-list').innerHTML = groups.length ? groups.map((c) => `
+    <div class="group-title">${esc(c)} (${by_city[c].length})</div>` +
+    by_city[c].map((s) => `
+    <div class="item">
+      <div class="top"><div><div class="name">${esc(s.client)}</div><div class="city">${esc(s.city)}</div></div>
+      <div class="value">${money(s.total_cents)}</div></div>
+      <div class="meta">${fmtDate(s.date)}<br>
+        <span class="tag">${esc(s.method1)} — ${money(s.amount1_cents)}</span>
+        ${s.method2 ? `<span class="tag">${esc(s.method2)} — ${money(s.amount2_cents || 0)}</span>` : ''}
+        ${s.renewed_bag ? '<span class="tag green">Renovou a sacola</span>' : '<span class="tag gray">Não renovou a sacola</span>'}
+        <br>Lançado por: ${esc(s.created_by_name || '—')}</div>
+      <div class="actions">
+        <button class="btn" type="button" onclick="editSettlement(${s.id})">Editar</button>
+        <button class="btn danger" type="button" onclick="delSettlement(${s.id})">Apagar</button>
+      </div></div>`).join('')).join('') : '<p class="empty">Nenhum acerto por aqui ainda.</p>';
+  window._settlements = Object.values(by_city).flat();
+}
+$('#stl-city-filter').addEventListener('change', loadSettlements);
+$('#stl-new-btn').addEventListener('click', () => {
+  editing.settlements = null;
+  $('#stl-form').querySelector('h2').textContent = 'Novo acerto';
+  $('#stl-form').reset();
+  $('#stl-form').classList.remove('hidden');
+});
+$('#stl-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const body = {
+    client: f.get('client'), city: f.get('city'), method1: f.get('method1'),
+    amount1: f.get('amount1'), method2: f.get('method2') || null,
+    amount2: f.get('amount2') || null, date: f.get('date'),
+    renewed_bag: f.get('renewed_bag') === '1',
+  };
+  try {
+    if (editing.settlements) await api('/api/settlements/' + editing.settlements, { method: 'PATCH', body });
+    else await api('/api/settlements', { method: 'POST', body });
+    e.target.classList.add('hidden'); toast('Acerto salvo ✓'); loadSettlements();
+  } catch (err) { toast(err.message); }
+});
+window.editSettlement = (id) => {
+  const s = window._settlements.find((x) => x.id === id);
+  if (!s) return;
+  editing.settlements = id;
+  const f = $('#stl-form');
+  f.querySelector('h2').textContent = 'Editar acerto';
+  f.client.value = s.client; f.city.value = s.city; f.method1.value = s.method1;
+  f.amount1.value = (s.amount1_cents / 100).toFixed(2).replace('.', ',');
+  f.method2.value = s.method2 || ''; f.amount2.value = s.amount2_cents ? (s.amount2_cents / 100).toFixed(2).replace('.', ',') : '';
+  f.date.value = s.date;
+  f.querySelector(`input[name="renewed_bag"][value="${s.renewed_bag ? 1 : 0}"]`).checked = true;
+  f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
+};
+window.delSettlement = async (id) => {
+  if (!confirm('Apagar este acerto?')) return;
+  await api('/api/settlements/' + id, { method: 'DELETE' }); loadSettlements();
+};
+
+if (new URLSearchParams(location.search).get('google') === 'connected') {
+  toast('Google conectado ✓');
+  history.replaceState(null, '', '/');
+}
+checkMe();

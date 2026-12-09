@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agendamento de Pagamentos — Romance Favorita</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="login-view" class="hidden">
+  <div class="login-card">
+    <div class="logo">💖 Romance Favorita</div>
+    <h1>Agendamento de Pagamentos</h1>
+    <p class="muted">Entre com seu usuário da equipe ou crie sua conta.</p>
+    <div class="login-tabs">
+      <button id="tab-login" class="active" type="button">Entrar</button>
+      <button id="tab-register" type="button">Criar conta</button>
+    </div>
+    <form id="login-form">
+      <label>Usuário <input name="username" required autocomplete="username"></label>
+      <label>Senha <input name="password" type="password" required autocomplete="current-password"></label>
+      <button class="btn primary" type="submit">Entrar</button>
+    </form>
+    <form id="register-form" class="hidden">
+      <label>Nome <input name="name" required autocomplete="name"></label>
+      <label>Usuário <input name="username" required autocomplete="username"></label>
+      <label>Senha <input name="password" type="password" required minlength="4" autocomplete="new-password"></label>
+      <button class="btn primary" type="submit">Criar conta</button>
+      <p class="muted small">Depois que a primeira conta existir, só quem já está dentro pode criar contas novas para a equipe.</p>
+    </form>
+    <p id="login-error" class="error"></p>
+  </div>
+</div>
+
+<div id="app-view" class="hidden">
+  <header>
+    <div>
+      <div class="logo">💖 Romance Favorita</div>
+      <h1>Agendamento de Pagamentos</h1>
+    </div>
+    <div class="user-chip">
+      <span id="user-name"></span>
+      <button id="logout-btn" class="btn small" type="button">Sair</button>
+    </div>
+  </header>
+
+  <section id="google-panel" class="card">
+    <div class="row between">
+      <strong>📅 Google Agenda</strong>
+      <span id="google-status" class="badge">Verificando…</span>
+    </div>
+    <p id="google-info" class="muted small"></p>
+    <div class="row gap">
+      <button id="google-connect-btn" class="btn small" type="button">Conectar Google</button>
+      <button id="google-sync-btn" class="btn small" type="button">Sincronizar agora</button>
+      <button id="google-disconnect-btn" class="btn small danger hidden" type="button">Desconectar</button>
+    </div>
+    <p id="google-msg" class="muted small"></p>
+  </section>
+
+  <nav class="tabs">
+    <button data-tab="payments" class="active" type="button">Pagamentos</button>
+    <button data-tab="registrations" type="button">Cadastros</button>
+    <button data-tab="settlements" type="button">Acertos</button>
+  </nav>
+
+  <!-- PAGAMENTOS -->
+  <section id="tab-payments" class="tab-panel">
+    <div class="summary">
+      <div class="sum"><span>A receber</span><strong id="sum-receivable">R$ 0,00</strong></div>
+      <div class="sum warn"><span>Vencidos</span><strong id="sum-overdue">0</strong></div>
+      <div class="sum warn"><span>Vencem hoje</span><strong id="sum-today">0</strong></div>
+    </div>
+    <div class="toolbar">
+      <input id="pay-search" type="search" placeholder="Buscar por nome ou cidade…">
+      <select id="pay-city-filter"><option value="">Todas as cidades</option></select>
+      <button id="pay-new-btn" class="btn primary" type="button">+ Novo pagamento</button>
+      <button id="pay-lookup-btn" class="btn small" type="button">Buscar telefones nos Contatos</button>
+    </div>
+    <form id="pay-form" class="card hidden">
+      <h2>Novo pagamento</h2>
+      <label>Pessoa <input name="person" required></label>
+      <label>Cidade <input name="city" required list="cities-list" placeholder="Ex.: Teresina"></label>
+      <label>Telefone / WhatsApp <input name="phone" placeholder="(86) 99999-0000 — opcional"></label>
+      <label>Valor (R$) <input name="amount" inputmode="decimal" required placeholder="0,00"></label>
+      <label>Data de vencimento <input name="due_date" type="date" required></label>
+      <div class="row gap">
+        <button class="btn primary" type="submit">Salvar</button>
+        <button class="btn" type="button" data-cancel="pay-form">Cancelar</button>
+      </div>
+    </form>
+    <div id="pay-list" class="list"></div>
+  </section>
+
+  <!-- CADASTROS -->
+  <section id="tab-registrations" class="tab-panel hidden">
+    <div class="toolbar">
+      <input id="reg-search" type="search" placeholder="Buscar por nome ou cidade…">
+      <select id="reg-city-filter"><option value="">Todas as cidades</option></select>
+      <button id="reg-new-btn" class="btn primary" type="button">+ Novo cadastro</button>
+      <button id="reg-lookup-btn" class="btn small" type="button">Buscar telefones nos Contatos</button>
+    </div>
+    <form id="reg-form" class="card hidden">
+      <h2>Novo cadastro</h2>
+      <label>Pessoa <input name="person" required></label>
+      <label>Cidade <input name="city" required list="cities-list" placeholder="Ex.: Teresina"></label>
+      <label>Telefone / WhatsApp <input name="phone" placeholder="(86) 99999-0000 — opcional"></label>
+      <label>Data <input name="date" type="date" required></label>
+      <label>Hora <input name="time" type="time" required></label>
+      <div class="row gap">
+        <button class="btn primary" type="submit">Salvar</button>
+        <button class="btn" type="button" data-cancel="reg-form">Cancelar</button>
+      </div>
+    </form>
+    <div id="reg-list" class="list"></div>
+  </section>
+
+  <!-- ACERTOS -->
+  <section id="tab-settlements" class="tab-panel hidden">
+    <div class="summary">
+      <div class="sum"><span>Acertos</span><strong id="stl-count">0</strong></div>
+      <div class="sum"><span>Total</span><strong id="stl-total">R$ 0,00</strong></div>
+      <div class="sum ok"><span>Renovaram a sacola</span><strong id="stl-renewed">0</strong></div>
+      <div class="sum"><span>Não renovaram</span><strong id="stl-not-renewed">0</strong></div>
+    </div>
+    <div class="toolbar">
+      <select id="stl-city-filter"><option value="">Todas as cidades</option></select>
+      <button id="stl-new-btn" class="btn primary" type="button">+ Novo acerto</button>
+    </div>
+    <form id="stl-form" class="card hidden">
+      <h2>Novo acerto</h2>
+      <label>Cliente <input name="client" required></label>
+      <label>Cidade
+        <select name="city" required>
+          <option value="">Selecione…</option>
+          <option>Caxias</option><option>Uruçuí</option><option>Teresina</option>
+          <option>União</option><option>Matões</option><option>Parnaíba</option>
+        </select>
+      </label>
+      <label>1ª forma de pagamento
+        <select name="method1" required>
+          <option>Pix</option><option>Cartão</option><option>Dinheiro</option><option>Vendas Plus</option>
+        </select>
+      </label>
+      <label>Valor da 1ª forma (R$) <input name="amount1" inputmode="decimal" required placeholder="0,00"></label>
+      <label>2ª forma de pagamento
+        <select name="method2">
+          <option value="">Nenhuma</option>
+          <option>Pix</option><option>Cartão</option><option>Dinheiro</option><option>Vendas Plus</option>
+        </select>
+      </label>
+      <label>Valor da 2ª forma (R$) <input name="amount2" inputmode="decimal" placeholder="0,00"></label>
+      <label>Data do acerto <input name="date" type="date" required></label>
+      <fieldset>
+        <legend>Renovou a sacola?</legend>
+        <label class="inline"><input type="radio" name="renewed_bag" value="1" required> Sim</label>
+        <label class="inline"><input type="radio" name="renewed_bag" value="0"> Não</label>
+      </fieldset>
+      <div class="row gap">
+        <button class="btn primary" type="submit">Salvar</button>
+        <button class="btn" type="button" data-cancel="stl-form">Cancelar</button>
+      </div>
+    </form>
+    <div id="stl-list" class="list"></div>
+  </section>
+
+  <datalist id="cities-list">
+    <option value="Caxias"></option><option value="Uruçuí"></option><option value="Teresina"></option>
+    <option value="União"></option><option value="Matões"></option><option value="Parnaíba"></option>
+  </datalist>
+  <p class="muted small center">Dados compartilhados com toda a equipe • Cada registro mostra quem o criou</p>
+</div>
+
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

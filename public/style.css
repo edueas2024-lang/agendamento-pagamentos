@@ -1,0 +1,87 @@
+/* Agendamento de Pagamentos — Romance Favorita (mobile-first, rosa) */
+:root { --pink: #e91e63; --pink-dark: #c2185b; --pink-light: #fce4ec; --green: #25d366; --green-dark: #128c7e; --bg: #fff5f8; --card: #fff; --text: #333; --muted: #888; --border: #f0c6d4; --warn: #d32f2f; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.center { text-align: center; }
+.error { color: var(--warn); font-size: 14px; }
+.logo { color: var(--pink); font-weight: 800; font-size: 18px; }
+h1 { font-size: 20px; margin: 4px 0 12px; }
+h2 { font-size: 16px; margin: 0 0 10px; }
+
+/* login */
+#login-view { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.login-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; width: 100%; max-width: 420px; box-shadow: 0 4px 16px rgba(233,30,99,.12); }
+.login-tabs { display: flex; gap: 8px; margin: 12px 0; }
+.login-tabs button { flex: 1; padding: 10px; border: 1px solid var(--border); background: #fff; border-radius: 10px; font-weight: 700; cursor: pointer; }
+.login-tabs button.active { background: var(--pink); color: #fff; border-color: var(--pink); }
+
+/* app */
+#app-view { max-width: 720px; margin: 0 auto; padding: 12px 12px 40px; }
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin: 8px 0 12px; }
+header h1 { margin: 0; }
+.user-chip { display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.row { display: flex; align-items: center; flex-wrap: wrap; }
+.row.between { justify-content: space-between; }
+.row.gap { gap: 8px; }
+.badge { background: var(--pink-light); color: var(--pink-dark); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+.badge.ok { background: #e8f5e9; color: #2e7d32; }
+.badge.warn { background: #fff3e0; color: #e65100; }
+
+/* tabs */
+.tabs { display: flex; gap: 6px; margin: 12px 0; position: sticky; top: 0; background: var(--bg); padding: 6px 0; z-index: 5; }
+.tabs button { flex: 1; padding: 11px 4px; border: 1px solid var(--border); background: #fff; border-radius: 12px; font-weight: 700; font-size: 14px; cursor: pointer; color: var(--text); }
+.tabs button.active { background: var(--pink); color: #fff; border-color: var(--pink); }
+
+/* resumo */
+.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+#tab-settlements .summary { grid-template-columns: repeat(2, 1fr); }
+.sum { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; }
+.sum span { display: block; font-size: 12px; color: var(--muted); }
+.sum strong { font-size: 16px; color: var(--pink-dark); }
+.sum.warn strong { color: var(--warn); }
+.sum.ok strong { color: #2e7d32; }
+
+/* toolbar e formulários */
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.toolbar input[type="search"], .toolbar select { flex: 1 1 140px; }
+input, select { width: 100%; padding: 11px; border: 1px solid var(--border); border-radius: 10px; font-size: 15px; background: #fff; }
+label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+label input, label select { margin-top: 4px; font-weight: 400; }
+label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0 16px 0 0; font-weight: 400; }
+label.inline input { width: auto; }
+fieldset { border: 1px solid var(--border); border-radius: 10px; margin: 0 0 10px; padding: 10px; }
+legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.btn { padding: 11px 16px; border: 1px solid var(--border); background: #fff; border-radius: 10px; font-weight: 700; font-size: 14px; cursor: pointer; color: var(--text); }
+.btn.primary { background: var(--pink); border-color: var(--pink); color: #fff; width: 100%; }
+.btn.small { padding: 8px 12px; font-size: 13px; }
+.btn.danger { color: var(--warn); border-color: #ef9a9a; }
+.btn.wa { background: var(--green); border-color: var(--green); color: #fff; }
+.btn:disabled { opacity: .55; cursor: default; }
+
+/* lista de cartões */
+.list { display: flex; flex-direction: column; gap: 10px; }
+.item { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+.item.done { opacity: .65; }
+.item .top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.item .name { font-weight: 800; font-size: 16px; }
+.item .city { color: var(--muted); font-size: 13px; }
+.item .value { font-weight: 800; color: var(--pink-dark); font-size: 16px; white-space: nowrap; }
+.item .meta { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+.item .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.item .actions .btn { flex: 1; padding: 9px 6px; font-size: 13px; }
+.tag { display: inline-block; background: var(--pink-light); color: var(--pink-dark); border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 700; margin-right: 4px; }
+.tag.green { background: #e8f5e9; color: #2e7d32; }
+.tag.gray { background: #eeeeee; color: #666; }
+.tag.red { background: #ffebee; color: #c62828; }
+.group-title { font-weight: 800; color: var(--pink-dark); margin: 14px 2px 8px; }
+.empty { text-align: center; color: var(--muted); padding: 24px 8px; }
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #333; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 50; max-width: 90vw; text-align: center; }
+#toast.show { opacity: 1; }
+@media (min-width: 640px) {
+  .btn.primary { width: auto; }
+  #pay-form .btn.primary, #reg-form .btn.primary, #stl-form .btn.primary { width: 100%; }
+}
