@@ -39,7 +39,7 @@ Você só precisa de **uma** das opções abaixo. A mais fácil para começar é
    - **Start Command:** `node server.js`
    - **Instance Type:** Free
 5. Em **Environment**, adicione as variáveis (veja a seção abaixo): `SESSION_SECRET` e, se for usar o Google, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_REDIRECT_URI` (a URI deve ser `https://SEU-SERVICO.onrender.com/auth/google/callback`).
-6. **Importante — disco persistente:** o banco de dados é um arquivo (`data/app.db`). No plano gratuito do Render o disco é apagado a cada reinício do serviço. Para os dados não sumirem, crie um **Persistent Disk** (plano pago) montado em `/opt/render/project/src/data`, **ou** faça backup regular do arquivo `data/app.db`. Sem disco persistente, cada reinício do Render zera os dados.
+6. **Importante — disco persistente:** o banco de dados é um arquivo (`data/app.db`). No plano gratuito do Render o disco é apagado a cada reinício do serviço. Para os dados não sumirem, crie um **Persistent Disk** (plano pago) montado em `/opt/render/project/src/data`, **ou** faça backup regular com o botão **Exportar backup** do app (veja a seção 6. Backup). Sem disco persistente, cada reinício do Render zera os dados.
 7. Clique em **Deploy**. O endereço final será algo como `https://agendamento-pagamentos.onrender.com`. Abra esse endereço no celular e crie o primeiro usuário.
 
 ### Opção B — Railway
@@ -144,7 +144,20 @@ Ou, com o servidor rodando, faça `POST /api/import` logado, com o mesmo JSON no
 
 Valores em reais (número ou texto com vírgula), datas `YYYY-MM-DD`, hora `HH:MM`.
 
-## 6. Arquivos do projeto
+## 6. Backup
+
+O app tem um painel **💾 Backup** na tela inicial (logo abaixo do painel "Google Agenda"), com dois botões:
+
+- **Exportar backup:** baixa um arquivo `backup-AAAA-MM-DD.json` com **todos** os pagamentos, cadastros e acertos da equipe, no mesmo formato da importação (seção 5). Guarde esse arquivo em lugar seguro — no plano gratuito do Render, os dados se perdem se o serviço reiniciar sem disco persistente.
+- **Importar backup:** escolhe um arquivo de backup e restaura os registros na tela, recarregando as listas. Dá também para usar esse botão para importar um arquivo montado à mão no formato do `seed.json`.
+
+O backup contém só os registros (pagamentos, cadastros e acertos). Ele **não** inclui os usuários da equipe, as senhas nem a conexão com o Google — esses precisam ser refeitos no servidor novo.
+
+> **Atenção:** a importação **adiciona** os registros — ela não apaga os que já existem nem evita duplicados. Não importe o mesmo arquivo de backup duas vezes seguidas, ou os registros vão aparecer em dobro.
+
+Também é possível exportar sem usar a tela: com o servidor no ar, faça `GET /api/export` logado (o navegador precisa da sessão) e salve o JSON devolvido.
+
+## 7. Arquivos do projeto
 
 ```
 server.js            # Backend: API, login, Google Calendar/Contacts
@@ -160,9 +173,9 @@ package.json
 README.md
 ```
 
-## 7. Segurança e manutenção
+## 8. Segurança e manutenção
 
 - **Nunca** compartilhe o `.env` nem o `SESSION_SECRET`.
-- Faça backup regular do arquivo `data/app.db` — é nele que estão todos os dados da equipe.
+- Faça backup regular com o botão **Exportar backup** do app (veja a seção 6. Backup) — é nele que estão todos os dados da equipe. O arquivo do banco (`data/app.db`) também pode ser copiado direto do servidor.
 - O login usa senha com hash (bcrypt) e sessão por cookie. Em produção, sirva o app sempre por **HTTPS** (Render e Railway já fazem isso sozinhos).
 - Para atualizar o app depois de mudar o código: suba a nova versão no GitHub e faça o redeploy na hospedagem. O banco de dados (`data/app.db`) não é apagado pelo redeploy, desde que esteja num disco/volume persistente.
