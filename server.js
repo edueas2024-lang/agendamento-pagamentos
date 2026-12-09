@@ -1,4 +1,4 @@
-// Agendamento de Pagamentos — Romance Favorita (versão independente / self-hosted)
+// Gestão Romance — Romance Favorita (versão independente / self-hosted)
 // Node.js + Express + SQLite + Google Calendar / Google People (OAuth 2.0 próprio).
 // Sem Google configurado o app funciona normalmente (só sem sync e sem busca de telefone).
 const path = require('path');
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS settlements (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   client TEXT NOT NULL,
   city TEXT NOT NULL,
-  method1 TEXT NOT NULL,
+  week TEXT, method1 TEXT NOT NULL,
   amount1_cents INTEGER NOT NULL DEFAULT 0,
   method2 TEXT,
   amount2_cents INTEGER,
@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS sync_meta (
 `);
 
 // ---------- helpers ----------
-const CITIES = ['Caxias', 'Uruçuí', 'Teresina', 'União', 'Matões', 'Parnaíba'];
+if (!db.prepare("PRAGMA table_info(settlements)").all().some((c) => c.name === 'week')) db.exec('ALTER TABLE settlements ADD COLUMN week TEXT'); const CITIES = ['Caxias', 'Uruçuí', 'Teresina', 'União', 'Matões', 'Parnaíba'];
 const METHODS = ['Pix', 'Cartão', 'Dinheiro', 'Vendas Plus'];
 
 function parseAmount(v) {
@@ -182,8 +182,8 @@ async function fillPhone(kind, id, person) {
 // ---------- Calendar ----------
 function paymentEventBody(p) {
   return {
-    summary: `Pagamento — ${p.person} (${p.city})`,
-    description: `Valor: R$ ${centsToReais(p.amount_cents)}\nCidade: ${p.city}` + (p.phone ? `\nTelefone: ${p.phone}` : '') + `\nAgendamento de Pagamentos — Romance Favorita`,
+    summary: `Débito — ${p.person} (${p.city})`,
+    description: `Valor: R$ ${centsToReais(p.amount_cents)}\nCidade: ${p.city}` + (p.phone ? `\nTelefone: ${p.phone}` : '') + `\nGestão Romance — Romance Favorita`,
     start: { date: p.due_date, timeZone: TZ },
     end: { date: p.due_date, timeZone: TZ },
     reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 1440 }, { method: 'popup', minutes: 60 }] },
@@ -194,7 +194,7 @@ function registrationEventBody(r) {
   const end = new Date(start.getTime() + 60 * 60 * 1000);
   return {
     summary: `Cadastro — ${r.person} (${r.city})`,
-    description: `Cidade: ${r.city}` + (r.phone ? `\nTelefone: ${r.phone}` : '') + `\nAgendamento de Pagamentos — Romance Favorita`,
+    description: `Cidade: ${r.city}` + (r.phone ? `\nTelefone: ${r.phone}` : '') + `\nGestão Romance — Romance Favorita`,
     start: { dateTime: start.toISOString(), timeZone: TZ },
     end: { dateTime: end.toISOString(), timeZone: TZ },
     reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 1440 }, { method: 'popup', minutes: 60 }] },
@@ -311,7 +311,7 @@ app.get('/api/payments', requireAuth, (req, res) => {
     const s = String(search).toLowerCase();
     rows = rows.filter((r) => r.person.toLowerCase().includes(s) || r.city.toLowerCase().includes(s));
   }
-  if (city) rows = rows.filter((r) => r.city === city);
+  const weeks = [...new Set(rows.map((r) => (r.week || '').trim()).filter(Boolean))]; if (city) rows = rows.filter((r) => r.city === city); if (week) rows = rows.filter((r) => (r.week || '').trim() === week);
   const today = todayISO();
   const pending = rows.filter((r) => !r.paid);
   res.json({
@@ -387,7 +387,7 @@ app.get('/api/registrations', requireAuth, (req, res) => {
     const s = String(search).toLowerCase();
     rows = rows.filter((r) => r.person.toLowerCase().includes(s) || r.city.toLowerCase().includes(s));
   }
-  if (city) rows = rows.filter((r) => r.city === city);
+  const weeks = [...new Set(rows.map((r) => (r.week || '').trim()).filter(Boolean))]; if (city) rows = rows.filter((r) => r.city === city); if (week) rows = rows.filter((r) => (r.week || '').trim() === week);
   res.json({ items: withCreator(rows).map((r) => ({ ...r, whatsapp: r.phone ? waLink(r.phone) : null })) });
 });
 app.post('/api/registrations', requireAuth, (req, res) => {
@@ -452,9 +452,9 @@ function settlementView(r) {
   return { ...r, total_cents: total };
 }
 app.get('/api/settlements', requireAuth, (req, res) => {
-  const { city = '' } = req.query;
+  const { city = '', week = '' } = req.query;
   let rows = db.prepare(stSelect + ' ORDER BY date DESC, id DESC').all();
-  if (city) rows = rows.filter((r) => r.city === city);
+  const weeks = [...new Set(rows.map((r) => (r.week || '').trim()).filter(Boolean))]; if (city) rows = rows.filter((r) => r.city === city); if (week) rows = rows.filter((r) => (r.week || '').trim() === week);
   const items = withCreator(rows).map(settlementView);
   const byCity = {};
   for (const it of items) {
@@ -463,7 +463,7 @@ app.get('/api/settlements', requireAuth, (req, res) => {
   }
   res.json({
     items,
-    by_city: byCity,
+    by_city: byCity, weeks,
     summary: {
       count: items.length,
       total_cents: items.reduce((a, r) => a + r.total_cents, 0),
@@ -482,9 +482,9 @@ app.post('/api/settlements', requireAuth, (req, res) => {
   if (!CITIES.includes(b.city)) return res.status(400).json({ error: 'Cidade inválida.' });
   if (!METHODS.includes(b.method1)) return res.status(400).json({ error: 'Forma de pagamento inválida.' });
   const method2 = b.method2 && METHODS.includes(b.method2) ? b.method2 : null;
-  const info = db.prepare(`INSERT INTO settlements (client, city, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    String(b.client).trim(), b.city, b.method1, parseAmount(b.amount1),
+  const info = db.prepare(`INSERT INTO settlements (client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    String(b.client).trim(), b.city, String(b.week || '').trim() || null, b.method1, parseAmount(b.amount1),
     method2, method2 ? parseAmount(b.amount2) : null,
     b.date, b.renewed_bag ? 1 : 0, req.session.userId
   );
@@ -497,9 +497,9 @@ app.patch('/api/settlements/:id', requireAuth, (req, res) => {
   if (!cur) return res.status(404).json({ error: 'Acerto não encontrado.' });
   const b = req.body || {};
   const method2 = b.method2 !== undefined ? (b.method2 && METHODS.includes(b.method2) ? b.method2 : null) : cur.method2;
-  db.prepare(`UPDATE settlements SET client=?, city=?, method1=?, amount1_cents=?, method2=?, amount2_cents=?, date=?, renewed_bag=? WHERE id=?`).run(
+  db.prepare(`UPDATE settlements SET client=?, city=?, week=?, method1=?, amount1_cents=?, method2=?, amount2_cents=?, date=?, renewed_bag=? WHERE id=?`).run(
     b.client !== undefined ? String(b.client).trim() : cur.client,
-    b.city !== undefined ? b.city : cur.city,
+    b.city !== undefined ? b.city : cur.city, b.week !== undefined ? (String(b.week).trim() || null) : cur.week,
     b.method1 !== undefined ? b.method1 : cur.method1,
     b.amount1 !== undefined ? parseAmount(b.amount1) : cur.amount1_cents,
     method2,
@@ -541,11 +541,11 @@ app.post('/api/import', requireAuth, (req, res) => {
     }
   }
   if (Array.isArray(b.settlements)) {
-    const ins = db.prepare('INSERT INTO settlements (client, city, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const ins = db.prepare('INSERT INTO settlements (client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     for (const s of b.settlements) {
       if (!s.client || !s.city || !s.method1 || !s.date) continue;
       const m2 = s.method2 && METHODS.includes(s.method2) ? s.method2 : null;
-      ins.run(s.client, s.city, s.method1, parseAmount(s.amount1), m2, m2 ? parseAmount(s.amount2) : null, s.date, s.renewed_bag ? 1 : 0, me);
+      ins.run(s.client, s.city, String(s.week || '').trim() || null, s.method1, parseAmount(s.amount1), m2, m2 ? parseAmount(s.amount2) : null, s.date, s.renewed_bag ? 1 : 0, me);
       counts.settlements++;
     }
   }
@@ -568,10 +568,10 @@ app.get('/api/export', requireAuth, (req, res) => {
       person: r.person, city: r.city, phone: r.phone || '',
       date: r.date, time: r.time, done: !!r.done,
     }));
-  const settlements = db.prepare('SELECT client, city, method1, amount1_cents, method2, amount2_cents, date, renewed_bag FROM settlements ORDER BY date DESC, id DESC').all()
+  const settlements = db.prepare('SELECT client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag FROM settlements ORDER BY date DESC, id DESC').all()
     .map((s) => {
       const out = {
-        client: s.client, city: s.city, method1: s.method1,
+        client: s.client, city: s.city, week: s.week || '', method1: s.method1,
         amount1: brl(s.amount1_cents), date: s.date, renewed_bag: !!s.renewed_bag,
       };
       if (s.method2) { out.method2 = s.method2; out.amount2 = brl(s.amount2_cents); }
