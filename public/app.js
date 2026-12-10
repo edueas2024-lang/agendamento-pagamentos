@@ -434,7 +434,7 @@ function commissionFor(totalCents) {
   const commissionCents = Math.round(totalCents * percent / 100);
   return { percent, commission_cents: commissionCents, net_cents: totalCents - commissionCents };
 }
-function parseBRLInput(v) { if (!v) return 0; const n = Number(String(v).trim().replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : 0; }
+function parseBRLInput(v) { if (!v) return 0; const n = Number(((t)=>t.includes(',')?t.replace(/\./g,'').replace(',','.'):t.split('.').length>2||/^\d{1,3}\.\d{3}$/.test(t)?t.replace(/\./g,''):t)(String(v).replace(/[^0-9.,-]/g,''))); return Number.isFinite(n) ? Math.round(n * 100) : 0; }
 function updateSettlementCommissionPreview() {
   const f = $('#stl-form'); const el = $('#stl-commission-preview');
   if (!f || !el) return;
