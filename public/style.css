@@ -60,6 +60,30 @@ legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
 .btn.small { padding: 8px 12px; font-size: 13px; }
 .btn.danger { color: var(--warn); border-color: #ef9a9a; }
 .btn.wa { background: var(--green); border-color: var(--green); color: #fff; }
+
+/* Layout OPÇÃO 3 — Navegação embaixo (escolha do Eduardo) */
+#app-view{padding-bottom:120px;}
+/* 1. Barra de navegação fixa embaixo, sempre visível */
+.tabs{position:fixed;left:0;right:0;bottom:0;top:auto;margin:0;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:2px solid var(--pink-light);box-shadow:0 -4px 16px rgba(233,30,99,.18);z-index:50;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 2px;font-size:15px;font-weight:700;border-radius:12px;min-height:56px;}
+.tabs button .nav-ico{font-size:24px;line-height:1;}
+.tabs button.active{background:var(--pink);color:#fff;}
+/* 2. Busca grande no topo */
+.toolbar input[type="search"]{flex:1 1 100%;font-size:19px;padding:15px 16px;}
+/* 3. Filtro por cidade em botões grandes; semana dos acertos também grande */
+.city-filter{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;}
+.city-filter .city-btn{flex:1 1 auto;padding:12px 14px;border:1px solid var(--border);background:#fff;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;white-space:nowrap;}
+.city-filter .city-btn.active{background:var(--pink);color:#fff;border-color:var(--pink);}
+#stl-week-filter{font-size:17px;padding:13px;}
+/* 4. Tipografia maior nos cartões (tema rosa mantido) */
+.item .name{font-size:22px;font-weight:800;}
+.item .value{font-size:22px;font-weight:800;color:var(--pink);}
+.item .city{font-size:15px;}
+.item .meta{font-size:15px;}
+.item .tag{font-size:14px;font-weight:700;padding:5px 12px;}
+.item .actions .btn{font-size:15px;padding:10px 14px;}
+#toast{bottom:96px;}
+@media(max-width:600px){.tabs button{font-size:14px;}}
 .btn:disabled { opacity: .55; cursor: default; }
 
 /* lista de cartões */
@@ -85,3 +109,12 @@ legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
   .btn.primary { width: auto; }
   #pay-form .btn.primary, #reg-form .btn.primary, #stl-form .btn.primary { width: 100%; }
 }
+
+/* OPÇÃO 3 — reforço no fim do arquivo (vence as regras acima) */
+.item .name{font-size:22px;font-weight:800;}
+.item .value{font-size:22px;font-weight:800;color:var(--pink);}
+.item .city{font-size:15px;}
+.item .meta{font-size:15px;}
+.item .tag{font-size:14px;font-weight:700;padding:5px 12px;}
+.item .actions .btn{font-size:15px;padding:10px 14px;}
+#toast{bottom:96px;}
