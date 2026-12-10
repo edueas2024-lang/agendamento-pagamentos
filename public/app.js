@@ -45,6 +45,7 @@ function showApp() {
   loadPayments();
   loadRegistrations();
   loadSettlements();
+  loadDashboard();
 }
 async function checkMe() {
   try {
@@ -112,6 +113,7 @@ $$('.tabs button').forEach((b) => b.addEventListener('click', () => {
   b.classList.add('active');
   $$('.tab-panel').forEach((p) => p.classList.add('hidden'));
   $('#tab-' + b.dataset.tab).classList.remove('hidden');
+  if (b.dataset.tab === 'dashboard') loadDashboard();
 }));
 $$('[data-cancel]').forEach((b) => b.addEventListener('click', () => {
   $('#' + b.dataset.cancel).classList.add('hidden');
@@ -512,3 +514,72 @@ wrap.appendChild(btn);
 wrap.appendChild(menu);
 sel.parentNode.insertBefore(wrap,sel);
 }
+
+// ---------- Dashboard ----------
+// Resumo calculado ao vivo dos dados que o app já carrega (sem nova digitação).
+let dashWeek = '';
+let dashRecvByCity = {};
+function orderWeeksByRecency(weeks, items) {
+  const latest = {};
+  for (const s of items || []) {
+    const w = (s.week || '').trim();
+    if (!w) continue;
+    if (!latest[w] || (s.date || '') > latest[w]) latest[w] = s.date || '';
+  }
+  const order = new Map((weeks || []).map((w, i) => [w, i]));
+  return [...(weeks || [])].sort((a, b) => {
+    const d = (latest[b] || '').localeCompare(latest[a] || '');
+    return d !== 0 ? d : (order.get(a) - order.get(b));
+  });
+}
+function fillDashWeek(weeks) {
+  const sel = $('#dash-week');
+  sel.innerHTML = weeks.map((w) => `<option value="${esc(w)}">${esc(w)}</option>`).join('');
+  if (weeks.includes(dashWeek)) sel.value = dashWeek;
+  else { dashWeek = weeks[0] || ''; sel.value = dashWeek; }
+}
+function renderDashNextRegs(items) {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const nowKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const next = (items || [])
+    .filter((r) => !r.done && ((r.date || '') + 'T' + (r.time || '00:00')) >= nowKey)
+    .sort((a, b) => ((a.date || '') + (a.time || '')).localeCompare((b.date || '') + (b.time || '')))
+    .slice(0, 5);
+  $('#dash-next-regs').innerHTML = next.length ? next.map((r) => `
+    <div class="dash-row"><div><strong>${esc(r.person)}</strong> <span class="muted">• ${esc(r.city)}</span></div>
+    <div class="muted">${fmtDate(r.date)} ${esc(r.time || '')}</div></div>`).join('')
+    : '<p class="dash-empty">Nenhum cadastro próximo.</p>';
+}
+function renderDashByCity(recvByCity, byCity) {
+  const cities = [...new Set([...Object.keys(recvByCity || {}), ...Object.keys(byCity || {})])];
+  cities.sort((a, b) => ((recvByCity[b] || 0) - (recvByCity[a] || 0)) || a.localeCompare(b));
+  $('#dash-by-city').innerHTML = cities.length ? cities.map((c) => {
+    const n = (byCity[c] || []).length;
+    return `<div class="dash-row"><div><strong>${esc(c)}</strong></div>
+    <div class="muted">A receber ${money(recvByCity[c] || 0)} • ${n} acerto${n === 1 ? '' : 's'}</div></div>`;
+  }).join('') : '<p class="dash-empty">Nada por cidade ainda.</p>';
+}
+async function loadDashboard() {
+  try {
+    const pay = await api('/api/payments');
+    $('#dash-receivable').textContent = money(pay.summary.total_receivable_cents);
+    $('#dash-overdue').textContent = pay.summary.overdue;
+    $('#dash-today').textContent = pay.summary.due_today;
+    dashRecvByCity = {};
+    for (const p of pay.items || []) if (!p.paid) dashRecvByCity[p.city] = (dashRecvByCity[p.city] || 0) + p.amount_cents;
+    const { items: regs } = await api('/api/registrations');
+    renderDashNextRegs(regs);
+    const stlAll = await api('/api/settlements');
+    const weeks = orderWeeksByRecency(stlAll.weeks, stlAll.items);
+    fillDashWeek(weeks);
+    const stl = dashWeek ? await api('/api/settlements?week=' + encodeURIComponent(dashWeek)) : stlAll;
+    $('#dash-stl-title').textContent = dashWeek ? 'Acertos — Semana ' + dashWeek : 'Acertos';
+    $('#dash-stl-total').textContent = money(stl.summary.total_cents);
+    $('#dash-stl-commission').textContent = money(stl.summary.commission_cents || 0);
+    $('#dash-stl-renewed').textContent = stl.summary.renewed;
+    $('#dash-stl-not-renewed').textContent = stl.summary.not_renewed;
+    renderDashByCity(dashRecvByCity, stl.by_city);
+  } catch (err) { /* mantém os valores exibidos */ }
+}
+$('#dash-week').addEventListener('change', () => { dashWeek = $('#dash-week').value; loadDashboard(); });
