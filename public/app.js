@@ -466,7 +466,7 @@ if (driveNowBtn) driveNowBtn.addEventListener('click', async () => {
     const r = await fetch('/api/backup/drive/now', { method: 'POST' });
     const d = await r.json().catch(() => ({}));
     if (r.ok) { if (msg) msg.textContent = 'Backup enviado para o Drive (' + d.file_name + ').'; }
-    else if (msg) { msg.textContent = 'Não foi possível enviar o backup: ' + (d.message || 'erro desconhecido') + ((d.code === 'drive_missing' || d.code === 'not_connected') ? ' Reconecte o Google no painel Google Agenda para permitir o acesso ao Drive.' : ''); }
+    else if (msg) { msg.textContent = 'Não foi possível enviar o backup: ' + (d.message || d.error || 'erro desconhecido') + ((d.code === 'drive_missing' || d.code === 'not_connected') ? ' Reconecte o Google no painel Google Agenda para permitir o acesso ao Drive.' : ''); }
     loadDriveBackupStatus();
   } catch (e) { if (msg) msg.textContent = 'Não foi possível enviar o backup: erro de rede.'; }
 });
