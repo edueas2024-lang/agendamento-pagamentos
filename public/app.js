@@ -44,7 +44,7 @@ function showApp() {
   loadGoogleStatus();
   loadPayments();
   loadRegistrations();
-  loadSettlements(); loadDriveBackupStatus();
+  loadSettlements();
 }
 async function checkMe() {
   try {
@@ -419,7 +419,7 @@ if (new URLSearchParams(location.search).get('google') === 'connected') {
 }
 checkMe();
 
-// ---- Comissão progressiva dos acertos (mesma tabela do servidor) e backup automático no Drive ----
+// ---- Comissão progressiva dos acertos (mesma tabela do servidor) ----
 function commissionFor(totalCents) {
   const total = totalCents / 100;
   let percent = 18;
@@ -443,33 +443,7 @@ function updateSettlementCommissionPreview() {
   const c = commissionFor(total);
   el.textContent = 'Comissão calculada automaticamente: ' + String(c.percent).replace('.', ',') + '% — ' + money(c.commission_cents) + ' | Repasse líquido: ' + money(c.net_cents);
 }
-async function loadDriveBackupStatus() {
-  const el = document.getElementById('drive-backup-status');
-  if (!el) return;
-  try {
-    const r = await fetch('/api/backup/drive/status');
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const d = await r.json();
-    let txt;
-    if (!d.connected) txt = 'Backup automático no Drive: inativo — Google não conectado. Conecte o Google no painel Google Agenda.';
-    else if (d.drive_permission !== 'granted') txt = 'Backup automático no Drive: inativo — permissão do Drive não concedida. Reconecte o Google no painel Google Agenda para permitir o acesso ao Drive.';
-    else txt = 'Backup automático no Drive: ativo — pasta "backup app". Último envio: ' + (d.last_at ? new Date(d.last_at).toLocaleString('pt-BR') : 'ainda não enviado') + '.';
-    if (d.last_error) txt += ' Último erro: ' + d.last_error;
-    el.textContent = txt;
-  } catch (e) { el.textContent = 'Backup automático no Drive: não foi possível verificar o status.'; }
-}
-const driveNowBtn = document.getElementById('drive-backup-now-btn');
-if (driveNowBtn) driveNowBtn.addEventListener('click', async () => {
-  const msg = document.getElementById('drive-backup-msg');
-  if (msg) msg.textContent = 'Enviando backup para o Drive…';
-  try {
-    const r = await fetch('/api/backup/drive/now', { method: 'POST' });
-    const d = await r.json().catch(() => ({}));
-    if (r.ok) { if (msg) msg.textContent = 'Backup enviado para o Drive (' + d.file_name + ').'; }
-    else if (msg) { msg.textContent = 'Não foi possível enviar o backup: ' + (d.message || d.error || 'erro desconhecido') + ((d.code === 'drive_missing' || d.code === 'not_connected') ? ' Reconecte o Google no painel Google Agenda para permitir o acesso ao Drive.' : ''); }
-    loadDriveBackupStatus();
-  } catch (e) { if (msg) msg.textContent = 'Não foi possível enviar o backup: erro de rede.'; }
-});
+ 
 const stlFormForPreview = $('#stl-form');
 if (stlFormForPreview) ['amount1', 'amount2'].forEach((n) => { if (stlFormForPreview[n]) stlFormForPreview[n].addEventListener('input', updateSettlementCommissionPreview); });
 updateSettlementCommissionPreview();
@@ -484,55 +458,57 @@ function confirmDelete(btn, label) {
   return false;
 }
 
-// ---- Layout OPÇÃO 3 (escolha do Eduardo): barra embaixo + filtros de cidade em botões ----
-// 3. Filtro por cidade em botões grandes: o <select> continua existindo (escondido) e
-// alimenta a lógica atual; os botões só mudam o valor dele e disparam o evento 'change'.
-function buildCityButtons(id){
-  const sel=document.getElementById(id);
-  if(!sel||sel.dataset.cityButtons)return;
-  sel.dataset.cityButtons='1';
-  sel.style.display='none';
-  const group=document.createElement('div');
-  group.className='city-filter';
-  group.setAttribute('role','group');
-  group.setAttribute('aria-label','Filtrar por cidade');
-  const cities=[''].concat(CITIES);
-  cities.forEach((c)=>{
-    const b=document.createElement('button');
-    b.type='button';
-    b.className='city-btn'+(c===''?' active':'');
-    b.dataset.city=c;
-    b.textContent=c===''?'Todas':c;
-    b.addEventListener('click',()=>{
-      group.querySelectorAll('.city-btn').forEach((x)=>x.classList.remove('active'));
-      b.classList.add('active');
-      sel.value=c;
-      sel.dispatchEvent(new Event('change'));
-    });
-    group.appendChild(b);
-  });
-  sel.parentNode.insertBefore(group,sel);
+// ---- Filtro de cidade compacto: um campo único "Cidade: Todas" que abre a lista ----
+// O <select> continua existindo (escondido) e alimenta a lógica atual; o campo compacto
+// só muda o valor dele e dispara o evento 'change'.
+ 
+['pay-city-filter','reg-city-filter','stl-city-filter'].forEach(buildCityDropdown);
+ 
+ 
+ 
+
+function buildCityDropdown(id){
+const sel=document.getElementById(id);
+if(!sel||sel.dataset.cityDropdown)return;
+sel.dataset.cityDropdown='1';
+sel.style.display='none';
+const wrap=document.createElement('div');
+wrap.className='city-dropdown';
+const btn=document.createElement('button');
+btn.type='button';
+btn.className='city-select-btn';
+btn.setAttribute('aria-haspopup','listbox');
+const menu=document.createElement('div');
+menu.className='city-menu';
+menu.setAttribute('role','listbox');
+const options=[{value:'',label:'Todas'}].concat(CITIES.map((c)=>({value:c,label:c})));
+function render(){
+btn.textContent='';
+btn.appendChild(document.createTextNode('Cidade: '+(sel.value||'Todas')));
+const arrow=document.createElement('span');
+arrow.className='arrow';
+arrow.textContent='▾';
+btn.appendChild(arrow);
+menu.textContent='';
+options.forEach((o)=>{
+const b=document.createElement('button');
+b.type='button';
+b.className='city-option'+(sel.value===o.value?' active':'');
+b.setAttribute('role','option');
+b.textContent=o.label;
+b.addEventListener('click',()=>{
+sel.value=o.value;
+sel.dispatchEvent(new Event('change'));
+render();
+menu.classList.remove('open');
+});
+menu.appendChild(b);
+});
 }
-['pay-city-filter','reg-city-filter','stl-city-filter'].forEach(buildCityButtons);
-// 1. Item Backup na barra de navegação: rola até o painel de Backup sem trocar de aba.
-// O clique é capturado no nav antes do handler original das abas.
-const tabsNav=document.querySelector('.tabs');
-if(tabsNav){
-  tabsNav.addEventListener('click',(e)=>{
-    const btn=e.target.closest?e.target.closest('button[data-tab]'):null;
-    if(!btn)return;
-    if(btn.dataset.tab==='backup'){
-      e.stopPropagation();
-      e.preventDefault();
-      tabsNav.querySelectorAll('button').forEach((x)=>x.classList.remove('active'));
-      btn.classList.add('active');
-      const panel=document.getElementById('backup-panel');
-      if(panel)panel.scrollIntoView({behavior:'smooth',block:'start'});
-      return;
-    }
-    setTimeout(()=>{
-      const p=document.getElementById('tab-'+btn.dataset.tab);
-      if(p)p.scrollIntoView({behavior:'smooth',block:'start'});
-    },0);
-  },true);
+btn.addEventListener('click',(e)=>{e.stopPropagation();menu.classList.toggle('open');});
+document.addEventListener('click',()=>menu.classList.remove('open'));
+render();
+wrap.appendChild(btn);
+wrap.appendChild(menu);
+sel.parentNode.insertBefore(wrap,sel);
 }
