@@ -145,3 +145,8 @@ fieldset legend { font-size: 13px; font-weight: 600; }
 .dash-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; }
 .dash-row .muted { font-size: 12px; }
 .dash-empty { font-size: 13px; color: var(--muted); margin: 0; }
+
+/* Campo de valor em reais: prefixo R$ dentro do campo */
+.money-field{position:relative;display:block}
+.money-field .money-prefix{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:14px;font-weight:600;color:var(--muted);pointer-events:none}
+.money-field input{padding-left:38px}
