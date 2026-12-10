@@ -91,7 +91,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(session({ secret: SESSION_SECRET, resave: false, saveUninitialized: false, cookie: { maxAge: 30 * 24 * 60 * 60 * 1000, httpOnly: true, sameSite: 'lax' } }));
 app.use(express.static(path.join(__dirname, 'public')));
 const METHODS = ['Pix', 'Cartão', 'Dinheiro', 'Vendas Plus'];
-function parseAmount(v) { if (v === null || v === undefined || v === '') return 0; if (typeof v === 'number') return Math.round(v * 100); const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : 0; }
+function parseAmount(v) { if (v === null || v === undefined || v === '') return 0; if (typeof v === 'number') return Math.round(v * 100); const n = parseFloat(((t)=>t.includes(',')?t.replace(/\./g,'').replace(',','.'):t.split('.').length>2||/^\d{1,3}\.\d{3}$/.test(t)?t.replace(/\./g,''):t)(String(v).replace(/[^0-9.,-]/g,''))); return Number.isFinite(n) ? Math.round(n * 100) : 0; }
 function centsToReais(c) { return (c / 100).toFixed(2); }
 function todayISO() { return new Date().toLocaleDateString('en-CA', { timeZone: TZ }); }
 function digitsOnly(s) { return String(s || '').replace(/\D/g, ''); }
