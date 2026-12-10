@@ -2,7 +2,7 @@
 
 Versão independente do app **Agendamento de Pagamentos** da Romance Favorita, para hospedar fora do Muse. É o mesmo app que já funciona hoje: pagamentos, cadastros (agendamentos), acertos, login da equipe, botão de WhatsApp, integração com Google Agenda e busca de telefone no Google Contatos.
 
-**Tecnologia:** Node.js + Express + SQLite (arquivo `data/app.db`, criado sozinho na primeira execução) + `googleapis`. Front-end em HTML/CSS/JS puro, feito para celular, nas cores da Romance Favorita.
+**Tecnologia:** Node.js + Express + Turso (banco libSQL na nuvem, criado em https://app.turso.tech) + `googleapis`. Front-end em HTML/CSS/JS puro, feito para celular, nas cores da Romance Favorita.
 
 ## ⚠️ Aviso importante sobre os dados atuais
 
@@ -35,11 +35,11 @@ Você só precisa de **uma** das opções abaixo. A mais fácil para começar é
 3. No Render, clique em **New + → Web Service** e escolha o repositório.
 4. Configurações:
    - **Runtime:** Node
-   - **Build Command:** `npm install` (o arquivo `.npmrc` do projeto já desativa os scripts de instalação — o `better-sqlite3` usa o binário pré-compilado que vem no pacote, sem precisar compilar nada no servidor)
+   - **Build Command:** `npm install` (o arquivo `.npmrc` do projeto já desativa os scripts de instalação — o `@libsql/client` usa o binário pré-compilado que vem no pacote, sem precisar compilar nada no servidor)
    - **Start Command:** `node server.js`
    - **Instance Type:** Free
-5. Em **Environment**, adicione as variáveis (veja a seção abaixo): `SESSION_SECRET` e, se for usar o Google, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_REDIRECT_URI` (a URI deve ser `https://SEU-SERVICO.onrender.com/auth/google/callback`).
-6. **Importante — disco persistente:** o banco de dados é um arquivo (`data/app.db`). No plano gratuito do Render o disco é apagado a cada reinício do serviço. Para os dados não sumirem, crie um **Persistent Disk** (plano pago) montado em `/opt/render/project/src/data`, **ou** faça backup regular com o botão **Exportar backup** do app (veja a seção 6. Backup). Sem disco persistente, cada reinício do Render zera os dados.
+5. Em **Environment**, adicione as variáveis (veja a seção abaixo): `SESSION_SECRET`, `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` (banco de dados — veja o passo a passo no item 6) e, se for usar o Google, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_REDIRECT_URI` (a URI deve ser `https://SEU-SERVICO.onrender.com/auth/google/callback`).
+6. **Banco de dados — Turso (persistente, plano gratuito):** o banco de dados fica no **Turso** (libSQL) e sobrevive a deploys e reinícios. Para criar o banco (só precisa fazer uma vez): 1) crie uma conta em https://app.turso.tech entrando com o GitHub; 2) clique em **Create Database**, dê o nome `gestao-romance` e escolha a região **São Paulo** (gru); 3) dentro do banco, clique em **Create Token** (Read & Write, sem expiração) e copie a **Database URL** e o **token**; 4) no Render, em **Environment**, adicione `TURSO_DATABASE_URL` (a URL copiada) e `TURSO_AUTH_TOKEN` (o token) e faça o redeploy. O token é segredo: nunca vai para o Git nem é compartilhado. Sem essas duas variáveis, o app usa o arquivo local `data/app.db` (só para desenvolvimento) — e no plano gratuito do Render esse arquivo some a cada deploy, junto com todos os dados. Faça backup regular com o botão **Exportar backup** do app (veja a seção 6. Backup).
 7. Clique em **Deploy**. O endereço final será algo como `https://agendamento-pagamentos.onrender.com`. Abra esse endereço no celular e crie o primeiro usuário.
 
 ### Opção B — Railway
@@ -47,7 +47,7 @@ Você só precisa de **uma** das opções abaixo. A mais fácil para começar é
 1. Crie uma conta em [railway.app](https://railway.app) e crie um projeto a partir do repositório no GitHub.
 2. O Railway detecta o Node.js sozinho. Defina a variável `SESSION_SECRET` (e as do Google, se for usar).
 3. Em **Settings → Networking**, gere um domínio público.
-4. O Railway mantém um volume persistente: adicione um **Volume** montado em `/app/data` para o banco de dados não se perder.
+4. O banco de dados fica no Turso (veja o item 6 da seção 1) — não é preciso criar volume.
 5. O endereço será algo como `https://seu-projeto.up.railway.app`.
 
 ### Opção C — VPS (servidor próprio com Node.js)
@@ -72,19 +72,22 @@ Você só precisa de **uma** das opções abaixo. A mais fácil para começar é
    pm2 save
    pm2 startup
    ```
-5. Para usar com domínio e HTTPS, coloque um Nginx na frente como proxy reverso para `http://localhost:3000` e ative o certificado com o Certbot. O banco de dados fica em `data/app.db` — faça backup desse arquivo regularmente.
+5. Para usar com domínio e HTTPS, coloque um Nginx na frente como proxy reverso para `http://localhost:3000` e ative o certificado com o Certbot. O banco de dados fica no Turso (veja o item 6 da seção 1) — faça backup dos dados com o botão Exportar backup do app.
 
 ## 2. Variáveis de ambiente
 
 Copie `.env.example` para `.env` e preencha:
 
 | Variável | Obrigatória | Para que serve |
-|---|---|---|
-| `PORT` | Não (padrão 3000) | Porta do servidor. Render e Railway definem sozinhos. |
+|---|---|-
+--|| `PORT` | Não (padrão 3000) | Porta do servidor. Render e Railway definem sozinhos. |
 | `SESSION_SECRET` | **Sim** | Segredo das sessões de login. Use um valor aleatório e longo. Para gerar: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `TURSO_DATABASE_URL` | Sim | URL do banco no Turso. |
+| `TURSO_AUTH_TOKEN` | Sim | Token do banco (segredo). |
 | `GOOGLE_CLIENT_ID` | Só para o Google | ID do cliente OAuth criado no Google Cloud. |
 | `GOOGLE_CLIENT_SECRET` | Só para o Google | Segredo do cliente OAuth. |
 | `GOOGLE_REDIRECT_URI` | Só para o Google | `https://SEU-DOMINIO/auth/google/callback` (tem que ser exatamente igual à cadastrada no Google Cloud). |
+
 
 ## 3. Como criar o projeto no Google Cloud (Agenda + Contatos)
 
@@ -148,7 +151,7 @@ Valores em reais (número ou texto com vírgula), datas `YYYY-MM-DD`, hora `HH:M
 
 O app tem um painel **💾 Backup** na tela inicial (logo abaixo do painel "Google Agenda"), com dois botões:
 
-- **Exportar backup:** baixa um arquivo `backup-AAAA-MM-DD.json` com **todos** os pagamentos, cadastros e acertos da equipe, no mesmo formato da importação (seção 5). Guarde esse arquivo em lugar seguro — no plano gratuito do Render, os dados se perdem se o serviço reiniciar sem disco persistente.
+- **Exportar backup:** baixa um arquivo `backup-AAAA-MM-DD.json` com **todos** os pagamentos, cadastros e acertos da equipe, no mesmo formato da importação (seção 5). Guarde esse arquivo em lugar seguro — o banco fica no Turso e sobrevive aos redeploys, mas o arquivo exportado é a sua cópia de segurança.
 - **Importar backup:** escolhe um arquivo de backup e restaura os registros na tela, recarregando as listas. Dá também para usar esse botão para importar um arquivo montado à mão no formato do `seed.json`.
 
 O backup contém só os registros (pagamentos, cadastros e acertos). Ele **não** inclui os usuários da equipe, as senhas nem a conexão com o Google — esses precisam ser refeitos no servidor novo.
@@ -176,6 +179,6 @@ README.md
 ## 8. Segurança e manutenção
 
 - **Nunca** compartilhe o `.env` nem o `SESSION_SECRET`.
-- Faça backup regular com o botão **Exportar backup** do app (veja a seção 6. Backup) — é nele que estão todos os dados da equipe. O arquivo do banco (`data/app.db`) também pode ser copiado direto do servidor.
+- Faça backup regular com o botão **Exportar backup** do app (veja a seção 6. Backup) — é nele que estão todos os dados da equipe. Os dados ficam no banco do Turso, não no disco do Render.
 - O login usa senha com hash (bcrypt) e sessão por cookie. Em produção, sirva o app sempre por **HTTPS** (Render e Railway já fazem isso sozinhos).
-- Para atualizar o app depois de mudar o código: suba a nova versão no GitHub e faça o redeploy na hospedagem. O banco de dados (`data/app.db`) não é apagado pelo redeploy, desde que esteja num disco/volume persistente.
+- Para atualizar o app depois de mudar o código: suba a nova versão no GitHub e faça o redeploy na hospedagem. O banco de dados fica no Turso e sobrevive aos redeploys.
