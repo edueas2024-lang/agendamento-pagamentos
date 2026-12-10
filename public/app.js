@@ -279,9 +279,9 @@ window.editPayment = (id) => {
   f.amount.value = (p.amount_cents / 100).toFixed(2).replace('.', ','); f.due_date.value = p.due_date;
   f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
 };
-window.delPayment = async (id) => {
-  if (!confirm('Apagar este débito?')) return;
-  await api('/api/payments/' + id, { method: 'DELETE' }); loadPayments();
+window.delPayment = async (id, btn) => {
+  if (!confirmDelete(btn, 'Apagar')) return; try {
+  await api('/api/payments/' + id, { method: 'DELETE' }); toast('Débito apagado'); loadPayments(); } catch (err) { toast('Não foi possível apagar: ' + err.message); }
 };
 
 // ---------- Cadastros ----------
@@ -302,7 +302,7 @@ async function loadRegistrations() {
         ${r.whatsapp ? `<a class="btn wa" href="${r.whatsapp}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
         <button class="btn" type="button" onclick="toggleDone(${r.id}, ${r.done ? 0 : 1})">${r.done ? 'Desfazer' : 'Marcar realizado'}</button>
         <button class="btn" type="button" onclick="editRegistration(${r.id})">Editar</button>
-        <button class="btn danger" type="button" onclick="delRegistration(${r.id})">Apagar</button>
+        <button class="btn danger" type="button" onclick="delRegistration(${r.id}, this)">Apagar</button>
       </div></div>`).join('') : '<p class="empty">Nenhum cadastro por aqui ainda.</p>';
   window._registrations = items;
 }
@@ -341,9 +341,9 @@ window.editRegistration = (id) => {
   f.date.value = r.date; f.time.value = r.time;
   f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
 };
-window.delRegistration = async (id) => {
-  if (!confirm('Apagar este cadastro?')) return;
-  await api('/api/registrations/' + id, { method: 'DELETE' }); loadRegistrations();
+window.delRegistration = async (id, btn) => {
+  if (!confirmDelete(btn, 'Apagar')) return; try {
+  await api('/api/registrations/' + id, { method: 'DELETE' }); toast('Cadastro apagado'); loadRegistrations(); } catch (err) { toast('Não foi possível apagar: ' + err.message); }
 };
 
 function fillWeekFilter(weeks) { const sel = $('#stl-week-filter'); const cur = sel.value; sel.innerHTML = '<option value="">Todas as semanas</option>' + weeks.map((w) => '<option value="' + esc(w) + '">' + esc(w) + '</option>').join(''); if (weeks.includes(cur)) sel.value = cur; } // ---------- Acertos ----------
@@ -369,7 +369,7 @@ function groupSettlementsByWeek(raw) { const out = {}; for (const c of Object.ke
         <br>Lançado por: ${esc(s.created_by_name || '—')}</div>
       <div class="actions">
         <button class="btn" type="button" onclick="editSettlement(${s.id})">Editar</button>
-        <button class="btn danger" type="button" onclick="delSettlement(${s.id})">Apagar</button>
+        <button class="btn danger" type="button" onclick="delSettlement(${s.id}, this)">Apagar</button>
       </div></div>`).join('')).join('') : '<p class="empty">Nenhum acerto por aqui ainda.</p>';
   window._settlements = Object.values(by_city).flat();
 }
@@ -408,9 +408,9 @@ window.editSettlement = (id) => {
   f.querySelector(`input[name="renewed_bag"][value="${s.renewed_bag ? 1 : 0}"]`).checked = true; updateSettlementCommissionPreview();
   f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
 };
-window.delSettlement = async (id) => {
-  if (!confirm('Apagar este acerto?')) return;
-  await api('/api/settlements/' + id, { method: 'DELETE' }); loadSettlements();
+window.delSettlement = async (id, btn) => {
+  if (!confirmDelete(btn, 'Apagar')) return; try {
+  await api('/api/settlements/' + id, { method: 'DELETE' }); toast('Acerto apagado'); loadSettlements(); } catch (err) { toast('Não foi possível apagar: ' + err.message); }
 };
 
 if (new URLSearchParams(location.search).get('google') === 'connected') {
@@ -473,3 +473,13 @@ if (driveNowBtn) driveNowBtn.addEventListener('click', async () => {
 const stlFormForPreview = $('#stl-form');
 if (stlFormForPreview) ['amount1', 'amount2'].forEach((n) => { if (stlFormForPreview[n]) stlFormForPreview[n].addEventListener('input', updateSettlementCommissionPreview); });
 updateSettlementCommissionPreview();
+
+// ---- Confirmação de exclusão no próprio botão (sem a caixa de diálogo nativa do navegador) ----
+function confirmDelete(btn, label) {
+  if (!btn) return true;
+  if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = label; return true; }
+  btn.dataset.armed = '1';
+  btn.textContent = 'Confirmar apagar?';
+  setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = label; } }, 5000);
+  return false;
+}
