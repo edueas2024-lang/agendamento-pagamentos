@@ -44,7 +44,7 @@ function showApp() {
   loadGoogleStatus();
   loadPayments();
   loadRegistrations();
-  loadSettlements();
+  loadSettlements(); loadDriveBackupStatus();
 }
 async function checkMe() {
   try {
