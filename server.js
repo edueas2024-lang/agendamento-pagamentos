@@ -611,7 +611,7 @@ app.get('/auth/google/callback', requireAuth, async (req, res) => {
     auth.setCredentials(tokens);
     const oauth2 = google.oauth2({ version: 'v2', auth });
     const me = await oauth2.userinfo.get();
-    q.saveToken.run(tokens.refresh_token, me.data.email || null, tokens.scope || '');
+    q.saveToken.run(tokens.refresh_token, me.data.email || null, tokens.scope || ''); console.log('Google OAuth: escopos recebidos:', tokens.scope || '(não informado)'); try { setSetting('drive_missing', '0'); setSetting('drive_last_error', ''); } catch (e) {}
     res.redirect('/?google=connected');
   } catch (e) {
     res.status(500).send('Falha ao conectar o Google: ' + (e.message || e));
@@ -657,14 +657,14 @@ function setSetting(key, value) { db.prepare('INSERT OR REPLACE INTO app_setting
 function getDriveScopes() { try { const r = db.prepare('SELECT scopes FROM google_tokens WHERE id = 1').get(); return (r && r.scopes ? String(r.scopes) : '').split(/\s+/).filter(Boolean); } catch (e) { return []; } }
 function hasDriveScope() { return getDriveScopes().includes(DRIVE_SCOPE); }
 function buildBackupData() { const brl = (c) => centsToReais(c || 0).replace('.', ','); const payments = db.prepare('SELECT person, city, phone, amount_cents, due_date, paid FROM payments ORDER BY id').all().map((p) => ({ person: p.person, city: p.city, phone: p.phone || '', amount: brl(p.amount_cents), due_date: p.due_date, paid: !!p.paid })); const registrations = db.prepare('SELECT person, city, phone, date, time, done FROM registrations ORDER BY id').all().map((r) => ({ person: r.person, city: r.city, phone: r.phone || '', date: r.date, time: r.time, done: !!r.done })); const settlements = db.prepare('SELECT client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag FROM settlements ORDER BY id').all().map((s) => { const o = { client: s.client, city: s.city, week: s.week || '', method1: s.method1, amount1: brl(s.amount1_cents), date: s.date, renewed_bag: !!s.renewed_bag }; if (s.method2) { o.method2 = s.method2; o.amount2 = brl(s.amount2_cents); } return o; }); return { payments, registrations, settlements }; }
-function driveErrorMessage(e) { const msg = (e && (e.message || '')) + ' ' + (e && e.code ? String(e.code) : ''); if (e && (e.code === 403 || /insufficient/i.test(msg) || /scope/i.test(msg))) return 'Permissão do Drive não concedida. Reconecte o Google no painel Google Agenda para permitir o acesso ao Drive.'; if (e && e.code === 401) return 'Google desconectado. Conecte o Google no painel Google Agenda.'; return 'Não foi possível enviar o backup para o Drive: ' + (e && e.message ? e.message : 'erro desconhecido'); }
+function driveErrorMessage(e) { const msg = (e && (e.message || '')) + ' ' + (e && e.code ? String(e.code) : ''); if (e && e.code === 403) return 'Permissão do Drive não concedida. Reconecte o Google no painel Google Agenda para permitir o acesso ao Drive.'; if (e && e.code === 401) return 'Google desconectado. Conecte o Google no painel Google Agenda.'; return 'Não foi possível enviar o backup para o Drive: ' + ((e && e.response && e.response.data && e.response.data.error && e.response.data.error.message) || (e && e.message) || 'erro desconhecido'); }
 async function uploadDriveBackup() {
   if (driveBackupInFlight) return { ok: false, code: 'em_andamento', message: 'Já há um backup para o Drive em andamento.' };
   driveBackupInFlight = true;
   try {
     const auth = googleAuth();
     if (!auth) { const m = 'Google não conectado. Conecte o Google no painel Google Agenda.'; setSetting('drive_last_error', m); return { ok: false, code: 'not_connected', message: m }; }
-    if (!hasDriveScope()) { const m = 'Permissão do Drive não concedida. Reconecte o Google no painel Google Agenda para permitir o acesso ao Drive.'; setSetting('drive_last_error', m); setSetting('drive_missing', '1'); return { ok: false, code: 'drive_missing', message: m }; }
+    console.log('Backup Drive: tentando envio. Escopos gravados:', getDriveScopes().join(' ') || '(nenhum)');
     const data = buildBackupData();
     const totalRecords = data.payments.length + data.registrations.length + data.settlements.length;
     if (!totalRecords) return { ok: false, code: 'no_records', message: 'Não há registros para enviar ao Drive.' };
@@ -696,12 +696,12 @@ function maybeAutoBackupDrive() {
     if (last && Date.now() - Date.parse(last) < 24 * 60 * 60 * 1000) return;
     const n = db.prepare('SELECT (SELECT COUNT(*) FROM payments) + (SELECT COUNT(*) FROM registrations) + (SELECT COUNT(*) FROM settlements) AS n').get();
     if (!n || !n.n) return;
-    uploadDriveBackup().catch(() => {});
+    const att = getSetting('drive_last_auto_attempt_at'); if (att && Date.now() - Date.parse(att) < 60 * 60 * 1000) return; setSetting('drive_last_auto_attempt_at', new Date().toISOString()); uploadDriveBackup().catch(() => {});
   } catch (e) {}
 }
 app.get('/api/backup/drive/status', requireAuth, (req, res) => {
   const connected = !!googleAuth();
-  const granted = connected && hasDriveScope();
+  const missing = getSetting('drive_missing') === '1'; const granted = connected && !missing;
   const lastError = getSetting('drive_last_error');
   res.json({ connected, drive_permission: connected ? (granted ? 'granted' : 'missing') : 'not_connected', active: granted, last_at: getSetting('drive_last_auto_backup_at'), last_error: lastError || null, folder: DRIVE_FOLDER_NAME });
 });
