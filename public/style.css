@@ -94,8 +94,8 @@ fieldset legend { font-size: 13px; font-weight: 600; }
 .group-title { font-size: 14px; font-weight: 800; color: var(--pink-dark); margin: 10px 0 6px; }
 #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 96px; background: #333; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 999; max-width: 92vw; text-align: center; }
 #toast.show { opacity: 1; }
-/* OPÇÃO 3 — barra inferior fixa com 4 itens (Débitos, Cadastros, Acertos e Conexão) e tipografia menor nos cartões */
-.tabs { position: fixed; left: 0; right: 0; bottom: 0; top: auto; margin: 0; padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--border); z-index: 10; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+/* OPÇÃO 3 — barra inferior fixa com 5 itens (Dashboard, Débitos, Cadastros, Acertos e Conexão) e tipografia menor nos cartões */
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; top: auto; margin: 0; padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--border); z-index: 10; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .tabs button { border: 0; background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; min-height: 50px; justify-content: center; }
 .tabs button.active { color: var(--pink-dark); background: none; }
 .nav-ico { font-size: 20px; line-height: 1; }
@@ -118,7 +118,7 @@ fieldset legend { font-size: 13px; font-weight: 600; }
 .tag { font-size: 12px; padding: 4px 7px; }
 .item .actions .btn { font-size: 12px; padding: 7px 9px; }
 .item .actions .btn.danger { padding: 7px 7px; }
-@media (max-width: 480px) { .tabs button { font-size: 12px; } }
+@media (max-width: 480px) { .tabs button { font-size: 11px; } }
 .password-field { position: relative; display: block; }
 .password-field input { padding-right: 44px; }
 .eye-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; font-size: 16px; cursor: pointer; padding: 6px; line-height: 1; }
@@ -132,4 +132,16 @@ fieldset legend { font-size: 13px; font-weight: 600; }
 
 /* Selos dos Acertos */
 .tag.green{background:var(--ok-bg);color:var(--ok)}
-.tag.red{background:var(--warn-bg);color:var(--warn)} /* Campo de valor em reais: prefixo R$ dentro do campo */ .money-field{position:relative;display:block} .money-field .money-prefix{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:14px;font-weight:600;color:var(--muted);pointer-events:none} .money-field input{padding-left:38px}
+.tag.red{background:var(--warn-bg);color:var(--warn)}
+
+/* Dashboard */
+.dash-title { font-size: 16px; color: var(--pink-dark); margin: 2px 0 10px; }
+.dash-week { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.dash-week label { font-size: 13px; font-weight: 700; }
+#dash-week { font-size: 14px; font-weight: 600; padding: 10px 12px; background: #fff; border: 1px solid var(--border); border-radius: 10px; appearance: none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' stroke='%23c2185b' stroke-width='2' fill='none'/></svg>"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; max-width: 100%; }
+.summary.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.card .summary { margin-bottom: 0; }
+.dash-list { display: flex; flex-direction: column; gap: 8px; }
+.dash-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; }
+.dash-row .muted { font-size: 12px; }
+.dash-empty { font-size: 13px; color: var(--muted); margin: 0; }
