@@ -82,7 +82,7 @@
       <button id="import-btn" class="btn small" type="button">Importar backup</button>
       <input id="import-file" type="file" accept="application/json,.json" class="hidden">
     </div>
-    <p id="backup-msg" class="muted small"></p>
+    <p id="backup-msg" class="muted small"></p><p id="drive-backup-status" class="muted small">Backup automático no Drive: verificando…</p><div class="row gap"><button id="drive-backup-now-btn" class="btn small primary" type="button">Enviar backup para o Drive agora</button></div><p id="drive-backup-msg" class="muted small"></p>
   </section>
 
   <nav class="tabs">
@@ -146,7 +146,7 @@
   <section id="tab-settlements" class="tab-panel hidden">
     <div class="summary">
       <div class="sum"><span>Acertos</span><strong id="stl-count">0</strong></div>
-      <div class="sum"><span>Total</span><strong id="stl-total">R$ 0,00</strong></div>
+      <div class="sum"><span>Total</span><strong id="stl-total">R$ 0,00</strong></div><div class="sum"><span>Comissões</span><strong id="stl-commission">R$ 0,00</strong></div>
       <div class="sum ok"><span>Renovaram a sacola</span><strong id="stl-renewed">0</strong></div>
       <div class="sum"><span>Não renovaram</span><strong id="stl-not-renewed">0</strong></div>
     </div>
@@ -176,7 +176,7 @@
           <option>Pix</option><option>Cartão</option><option>Dinheiro</option><option>Vendas Plus</option>
         </select>
       </label>
-      <label>Valor da 2ª forma (R$) <input name="amount2" inputmode="decimal" placeholder="0,00"></label>
+      <label>Valor da 2ª forma (R$) <input name="amount2" inputmode="decimal" placeholder="0,00"></label><p id="stl-commission-preview" class="muted small">Comissão calculada automaticamente: —</p>
       <label>Data do acerto <input name="date" type="date" required></label><label>Semana <input name="week" type="text" required placeholder="Ex.: 08 a 14/12"></label>
       <fieldset>
         <legend>Renovou a sacola?</legend>
