@@ -352,7 +352,7 @@ function groupSettlementsByWeek(raw) { const out = {}; for (const c of Object.ke
   const qs = new URLSearchParams({ city });
   const { by_city: rawByCity, summary, weeks } = await api('/api/settlements?' + qs + (week ? '&week=' + encodeURIComponent(week) : '')); fillWeekFilter(weeks || []); const by_city = groupSettlementsByWeek(rawByCity);
   $('#stl-count').textContent = `${summary.count} acerto${summary.count === 1 ? '' : 's'}`;
-  $('#stl-total').textContent = money(summary.total_cents);
+  $('#stl-total').textContent = money(summary.total_cents); const stlComm = $('#stl-commission'); if (stlComm) stlComm.textContent = money(summary.commission_cents || 0);
   $('#stl-renewed').textContent = summary.renewed;
   $('#stl-not-renewed').textContent = summary.not_renewed;
   const groups = Object.keys(by_city);
@@ -361,7 +361,7 @@ function groupSettlementsByWeek(raw) { const out = {}; for (const c of Object.ke
     by_city[c].map((s) => `
     <div class="item">
       <div class="top"><div><div class="name">${esc(s.client)}</div><div class="city">${esc(s.city)}</div></div>
-      <div class="value">${money(s.total_cents)}</div></div>
+      <div class="value">${money(s.total_cents)}</div><div class="value">Comissão ${String((s.commission_percent != null ? s.commission_percent : commissionFor(s.total_cents).percent)).replace('.', ',')}% — ${money(s.commission_cents != null ? s.commission_cents : commissionFor(s.total_cents).commission_cents)}</div><div class="value">Repasse líquido ${money(s.net_cents != null ? s.net_cents : commissionFor(s.total_cents).net_cents)}</div></div>
       <div class="meta">${fmtDate(s.date)}<br>
         <span class="tag">${esc(s.method1)} — ${money(s.amount1_cents)}</span>
         ${s.method2 ? `<span class="tag">${esc(s.method2)} — ${money(s.amount2_cents || 0)}</span>` : ''}
@@ -377,7 +377,7 @@ $('#stl-city-filter').addEventListener('change', loadSettlements); $('#stl-week-
 $('#stl-new-btn').addEventListener('click', () => {
   editing.settlements = null;
   $('#stl-form').querySelector('h2').textContent = 'Novo acerto';
-  $('#stl-form').reset();
+  $('#stl-form').reset(); updateSettlementCommissionPreview();
   $('#stl-form').classList.remove('hidden');
 });
 $('#stl-form').addEventListener('submit', async (e) => {
@@ -405,7 +405,7 @@ window.editSettlement = (id) => {
   f.amount1.value = (s.amount1_cents / 100).toFixed(2).replace('.', ',');
   f.method2.value = s.method2 || ''; f.amount2.value = s.amount2_cents ? (s.amount2_cents / 100).toFixed(2).replace('.', ',') : '';
   f.date.value = s.date; f.week.value = s.week || '';
-  f.querySelector(`input[name="renewed_bag"][value="${s.renewed_bag ? 1 : 0}"]`).checked = true;
+  f.querySelector(`input[name="renewed_bag"][value="${s.renewed_bag ? 1 : 0}"]`).checked = true; updateSettlementCommissionPreview();
   f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
 };
 window.delSettlement = async (id) => {
@@ -418,3 +418,58 @@ if (new URLSearchParams(location.search).get('google') === 'connected') {
   history.replaceState(null, '', '/');
 }
 checkMe();
+
+// ---- Comissão progressiva dos acertos (mesma tabela do servidor) e backup automático no Drive ----
+function commissionFor(totalCents) {
+  const total = totalCents / 100;
+  let percent = 18;
+  if (total >= 11000) percent = 20;
+  else if (total >= 10000) percent = 19.75;
+  else if (total >= 8500) percent = 19.5;
+  else if (total >= 7000) percent = 19.25;
+  else if (total >= 6000) percent = 19;
+  else if (total >= 4991) percent = 18.75;
+  else if (total >= 4500) percent = 18.5;
+  else if (total >= 4000) percent = 18.25;
+  const commissionCents = Math.round(totalCents * percent / 100);
+  return { percent, commission_cents: commissionCents, net_cents: totalCents - commissionCents };
+}
+function parseBRLInput(v) { if (!v) return 0; const n = Number(String(v).trim().replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : 0; }
+function updateSettlementCommissionPreview() {
+  const f = $('#stl-form'); const el = $('#stl-commission-preview');
+  if (!f || !el) return;
+  const total = parseBRLInput(f.amount1 ? f.amount1.value : '') + parseBRLInput(f.amount2 ? f.amount2.value : '');
+  if (!total) { el.textContent = 'Comissão calculada automaticamente: —'; return; }
+  const c = commissionFor(total);
+  el.textContent = 'Comissão calculada automaticamente: ' + String(c.percent).replace('.', ',') + '% — ' + money(c.commission_cents) + ' | Repasse líquido: ' + money(c.net_cents);
+}
+async function loadDriveBackupStatus() {
+  const el = document.getElementById('drive-backup-status');
+  if (!el) return;
+  try {
+    const r = await fetch('/api/backup/drive/status');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    let txt;
+    if (!d.connected) txt = 'Backup automático no Drive: inativo — Google não conectado. Conecte o Google no painel Google Agenda.';
+    else if (d.drive_permission !== 'granted') txt = 'Backup automático no Drive: inativo — permissão do Drive não concedida. Reconecte o Google no painel Google Agenda para permitir o acesso ao Drive.';
+    else txt = 'Backup automático no Drive: ativo — pasta "backup app". Último envio: ' + (d.last_at ? new Date(d.last_at).toLocaleString('pt-BR') : 'ainda não enviado') + '.';
+    if (d.last_error) txt += ' Último erro: ' + d.last_error;
+    el.textContent = txt;
+  } catch (e) { el.textContent = 'Backup automático no Drive: não foi possível verificar o status.'; }
+}
+const driveNowBtn = document.getElementById('drive-backup-now-btn');
+if (driveNowBtn) driveNowBtn.addEventListener('click', async () => {
+  const msg = document.getElementById('drive-backup-msg');
+  if (msg) msg.textContent = 'Enviando backup para o Drive…';
+  try {
+    const r = await fetch('/api/backup/drive/now', { method: 'POST' });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) { if (msg) msg.textContent = 'Backup enviado para o Drive (' + d.file_name + ').'; }
+    else if (msg) { msg.textContent = 'Não foi possível enviar o backup: ' + (d.message || 'erro desconhecido') + ((d.code === 'drive_missing' || d.code === 'not_connected') ? ' Reconecte o Google no painel Google Agenda para permitir o acesso ao Drive.' : ''); }
+    loadDriveBackupStatus();
+  } catch (e) { if (msg) msg.textContent = 'Não foi possível enviar o backup: erro de rede.'; }
+});
+const stlFormForPreview = $('#stl-form');
+if (stlFormForPreview) ['amount1', 'amount2'].forEach((n) => { if (stlFormForPreview[n]) stlFormForPreview[n].addEventListener('input', updateSettlementCommissionPreview); });
+updateSettlementCommissionPreview();
