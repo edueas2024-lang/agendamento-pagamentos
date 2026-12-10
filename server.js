@@ -16,7 +16,7 @@ const TZ = 'America/Sao_Paulo';
 const DATA_DIR = path.join(__dirname, 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const db = new Database(path.join(DATA_DIR, 'app.db'));
-db.pragma('journal_mode = WAL');
+db.pragma('journal_mode = WAL'); try { db.prepare('ALTER TABLE google_tokens ADD COLUMN scopes TEXT').run(); } catch (e) {}
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
@@ -67,9 +67,9 @@ CREATE TABLE IF NOT EXISTS settlements (
   created_by INTEGER,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-CREATE TABLE IF NOT EXISTS google_tokens (
+CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT); CREATE TABLE IF NOT EXISTS google_tokens (
   id INTEGER PRIMARY KEY CHECK (id = 1),
-  refresh_token TEXT,
+  refresh_token TEXT, scopes TEXT,
   email TEXT,
   updated_at TEXT
 );
@@ -110,9 +110,9 @@ const q = {
   userCount: db.prepare('SELECT COUNT(*) AS n FROM users'),
   insertUser: db.prepare('INSERT INTO users (name, username, password_hash) VALUES (?, ?, ?)'),
   getToken: db.prepare('SELECT * FROM google_tokens WHERE id = 1'),
-  saveToken: db.prepare(`INSERT INTO google_tokens (id, refresh_token, email, updated_at)
-    VALUES (1, ?, ?, datetime('now'))
-    ON CONFLICT(id) DO UPDATE SET refresh_token = excluded.refresh_token, email = excluded.email, updated_at = datetime('now')`),
+  saveToken: db.prepare(`INSERT INTO google_tokens (id, refresh_token, email, updated_at, scopes)
+    VALUES (1, ?, ?, datetime('now'), ?)
+    ON CONFLICT(id) DO UPDATE SET refresh_token = excluded.refresh_token, email = excluded.email, updated_at = datetime('now'), scopes = excluded.scopes`),
   clearToken: db.prepare('DELETE FROM google_tokens WHERE id = 1'),
   getSyncMeta: db.prepare('SELECT * FROM sync_meta WHERE id = 1'),
   setSyncMeta: db.prepare(`INSERT INTO sync_meta (id, last_sync_at, last_error) VALUES (1, ?, ?)
@@ -305,7 +305,7 @@ app.get('/api/auth/me', (req, res) => {
 // ---------- pagamentos ----------
 const paymentSelect = `SELECT p.*, u.name AS created_by_name FROM payments p LEFT JOIN users u ON u.id = p.created_by`;
 app.get('/api/payments', requireAuth, (req, res) => {
-  const { search = '', city = '' } = req.query;
+  const { search = '', city = '', week = '' } = req.query;
   let rows = db.prepare(paymentSelect + ' ORDER BY due_date ASC, id DESC').all();
   if (search) {
     const s = String(search).toLowerCase();
@@ -313,7 +313,7 @@ app.get('/api/payments', requireAuth, (req, res) => {
   }
   const weeks = [...new Set(rows.map((r) => (r.week || '').trim()).filter(Boolean))]; if (city) rows = rows.filter((r) => r.city === city); if (week) rows = rows.filter((r) => (r.week || '').trim() === week);
   const today = todayISO();
-  const pending = rows.filter((r) => !r.paid);
+  maybeAutoBackupDrive(); const pending = rows.filter((r) => !r.paid);
   res.json({
     items: withCreator(rows).map((r) => ({ ...r, whatsapp: r.phone ? waLink(r.phone) : null })),
     summary: {
@@ -381,14 +381,14 @@ app.post('/api/payments/lookup-phones', requireAuth, (req, res) => {
 // ---------- cadastros ----------
 const regSelect = `SELECT r.*, u.name AS created_by_name FROM registrations r LEFT JOIN users u ON u.id = r.created_by`;
 app.get('/api/registrations', requireAuth, (req, res) => {
-  const { search = '', city = '' } = req.query;
+  const { search = '', city = '', week = '' } = req.query;
   let rows = db.prepare(regSelect + ' ORDER BY date ASC, time ASC, id DESC').all();
   if (search) {
     const s = String(search).toLowerCase();
     rows = rows.filter((r) => r.person.toLowerCase().includes(s) || r.city.toLowerCase().includes(s));
   }
   const weeks = [...new Set(rows.map((r) => (r.week || '').trim()).filter(Boolean))]; if (city) rows = rows.filter((r) => r.city === city); if (week) rows = rows.filter((r) => (r.week || '').trim() === week);
-  res.json({ items: withCreator(rows).map((r) => ({ ...r, whatsapp: r.phone ? waLink(r.phone) : null })) });
+  maybeAutoBackupDrive(); res.json({ items: withCreator(rows).map((r) => ({ ...r, whatsapp: r.phone ? waLink(r.phone) : null })) });
 });
 app.post('/api/registrations', requireAuth, (req, res) => {
   const { person, city, phone, date, time } = req.body || {};
@@ -449,13 +449,13 @@ app.post('/api/registrations/lookup-phones', requireAuth, (req, res) => {
 const stSelect = `SELECT s.*, u.name AS created_by_name FROM settlements s LEFT JOIN users u ON u.id = s.created_by`;
 function settlementView(r) {
   const total = (r.amount1_cents || 0) + (r.amount2_cents || 0);
-  return { ...r, total_cents: total };
+  const c = commissionFor(total); return { ...r, total_cents: total, commission_percent: c.percent, commission_cents: c.commission_cents, net_cents: c.net_cents };
 }
 app.get('/api/settlements', requireAuth, (req, res) => {
   const { city = '', week = '' } = req.query;
   let rows = db.prepare(stSelect + ' ORDER BY date DESC, id DESC').all();
   const weeks = [...new Set(rows.map((r) => (r.week || '').trim()).filter(Boolean))]; if (city) rows = rows.filter((r) => r.city === city); if (week) rows = rows.filter((r) => (r.week || '').trim() === week);
-  const items = withCreator(rows).map(settlementView);
+  maybeAutoBackupDrive(); const items = withCreator(rows).map(settlementView);
   const byCity = {};
   for (const it of items) {
     byCity[it.city] = byCity[it.city] || [];
@@ -466,7 +466,7 @@ app.get('/api/settlements', requireAuth, (req, res) => {
     by_city: byCity, weeks,
     summary: {
       count: items.length,
-      total_cents: items.reduce((a, r) => a + r.total_cents, 0),
+      total_cents: items.reduce((a, r) => a + r.total_cents, 0), commission_cents: items.reduce((a, r) => a + (r.commission_cents || 0), 0),
       renewed: items.filter((r) => r.renewed_bag).length,
       not_renewed: items.filter((r) => !r.renewed_bag).length,
     },
@@ -599,7 +599,7 @@ app.get('/auth/google', requireAuth, (req, res) => {
   const url = auth.generateAuthUrl({
     access_type: 'offline',
     prompt: 'consent',
-    scope: ['https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/contacts.readonly', 'openid', 'email'],
+    scope: ['https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/contacts.readonly', 'https://www.googleapis.com/auth/drive.file', 'openid', 'email'],
   });
   res.redirect(url);
 });
@@ -611,7 +611,7 @@ app.get('/auth/google/callback', requireAuth, async (req, res) => {
     auth.setCredentials(tokens);
     const oauth2 = google.oauth2({ version: 'v2', auth });
     const me = await oauth2.userinfo.get();
-    q.saveToken.run(tokens.refresh_token, me.data.email || null);
+    q.saveToken.run(tokens.refresh_token, me.data.email || null, tokens.scope || '');
     res.redirect('/?google=connected');
   } catch (e) {
     res.status(500).send('Falha ao conectar o Google: ' + (e.message || e));
@@ -633,3 +633,76 @@ app.listen(PORT, () => {
   console.log(`Agendamento de Pagamentos rodando em http://localhost:${PORT}`);
   console.log(`Google configurado: ${googleConfigured() ? 'sim' : 'não (defina GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI)'}`);
 });
+
+// ---- Comissão progressiva dos acertos (tabela aprovada) e backup automático no Drive ----
+const DRIVE_FOLDER_NAME = 'backup app';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+let driveBackupInFlight = false;
+function commissionFor(totalCents) {
+  const total = totalCents / 100;
+  let percent = 18;
+  if (total >= 11000) percent = 20;
+  else if (total >= 10000) percent = 19.75;
+  else if (total >= 8500) percent = 19.5;
+  else if (total >= 7000) percent = 19.25;
+  else if (total >= 6000) percent = 19;
+  else if (total >= 4991) percent = 18.75;
+  else if (total >= 4500) percent = 18.5;
+  else if (total >= 4000) percent = 18.25;
+  const commissionCents = Math.round(totalCents * percent / 100);
+  return { percent, commission_cents: commissionCents, net_cents: totalCents - commissionCents };
+}
+function getSetting(key) { try { const r = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(key); return r ? r.value : null; } catch (e) { return null; } }
+function setSetting(key, value) { db.prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)').run(key, value); }
+function getDriveScopes() { try { const r = db.prepare('SELECT scopes FROM google_tokens WHERE id = 1').get(); return (r && r.scopes ? String(r.scopes) : '').split(/\s+/).filter(Boolean); } catch (e) { return []; } }
+function hasDriveScope() { return getDriveScopes().includes(DRIVE_SCOPE); }
+function buildBackupData() { return { payments: db.prepare('SELECT * FROM payments ORDER BY id').all(), registrations: db.prepare('SELECT * FROM registrations ORDER BY id').all(), settlements: db.prepare('SELECT * FROM settlements ORDER BY id').all() }; }
+function driveErrorMessage(e) { const msg = (e && (e.message || '')) + ' ' + (e && e.code ? String(e.code) : ''); if (e && (e.code === 403 || /insufficient/i.test(msg) || /scope/i.test(msg))) return 'Permissão do Drive não concedida. Reconecte o Google no painel Google Agenda para permitir o acesso ao Drive.'; if (e && e.code === 401) return 'Google desconectado. Conecte o Google no painel Google Agenda.'; return 'Não foi possível enviar o backup para o Drive: ' + (e && e.message ? e.message : 'erro desconhecido'); }
+async function uploadDriveBackup() {
+  if (driveBackupInFlight) return { ok: false, code: 'em_andamento', message: 'Já há um backup para o Drive em andamento.' };
+  driveBackupInFlight = true;
+  try {
+    const auth = googleAuth();
+    if (!auth) { const m = 'Google não conectado. Conecte o Google no painel Google Agenda.'; setSetting('drive_last_error', m); return { ok: false, code: 'not_connected', message: m }; }
+    if (!hasDriveScope()) { const m = 'Permissão do Drive não concedida. Reconecte o Google no painel Google Agenda para permitir o acesso ao Drive.'; setSetting('drive_last_error', m); setSetting('drive_missing', '1'); return { ok: false, code: 'drive_missing', message: m }; }
+    const data = buildBackupData();
+    const totalRecords = data.payments.length + data.registrations.length + data.settlements.length;
+    if (!totalRecords) return { ok: false, code: 'no_records', message: 'Não há registros para enviar ao Drive.' };
+    const json = JSON.stringify(data, null, 2);
+    const fileName = 'backup-' + new Date().toLocaleDateString('en-CA', { timeZone: TZ }) + '.json';
+    const drive = google.drive({ version: 'v3', auth });
+    const folderRes = await drive.files.list({ q: "mimeType = 'application/vnd.google-apps.folder' and name = '" + DRIVE_FOLDER_NAME + "' and trashed = false", fields: 'files(id, name)', spaces: 'drive' });
+    let folderId = folderRes.data.files && folderRes.data.files[0] ? folderRes.data.files[0].id : null;
+    if (!folderId) { const created = await drive.files.create({ resource: { name: DRIVE_FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' }, fields: 'id' }); folderId = created.data.id; }
+    const existing = await drive.files.list({ q: "name = '" + fileName + "' and '" + folderId + "' in parents and trashed = false", fields: 'files(id, name)', spaces: 'drive' });
+    const media = { mimeType: 'application/json', body: require('stream').Readable.from([json]) };
+    if (existing.data.files && existing.data.files[0]) { await drive.files.update({ fileId: existing.data.files[0].id, media }); } else { await drive.files.create({ resource: { name: fileName, parents: [folderId], mimeType: 'application/json' }, media, fields: 'id' }); }
+    const now = new Date().toISOString();
+    setSetting('drive_last_auto_backup_at', now);
+    setSetting('drive_last_error', '');
+    setSetting('drive_missing', '0');
+    try { const scopes = getDriveScopes(); if (!scopes.includes(DRIVE_SCOPE)) { scopes.push(DRIVE_SCOPE); db.prepare('UPDATE google_tokens SET scopes = ? WHERE id = 1').run(scopes.join(' ')); } } catch (e) {}
+    return { ok: true, file_name: fileName, folder: DRIVE_FOLDER_NAME, at: now };
+  } catch (e) {
+    const m = driveErrorMessage(e);
+    setSetting('drive_last_error', m);
+    if (/Permissão do Drive/.test(m)) setSetting('drive_missing', '1');
+    return { ok: false, code: 'drive_error', message: m };
+  } finally { driveBackupInFlight = false; }
+}
+function maybeAutoBackupDrive() {
+  try {
+    const last = getSetting('drive_last_auto_backup_at');
+    if (last && Date.now() - Date.parse(last) < 24 * 60 * 60 * 1000) return;
+    const n = db.prepare('SELECT (SELECT COUNT(*) FROM payments) + (SELECT COUNT(*) FROM registrations) + (SELECT COUNT(*) FROM settlements) AS n').get();
+    if (!n || !n.n) return;
+    uploadDriveBackup().catch(() => {});
+  } catch (e) {}
+}
+app.get('/api/backup/drive/status', requireAuth, (req, res) => {
+  const connected = !!googleAuth();
+  const granted = connected && hasDriveScope();
+  const lastError = getSetting('drive_last_error');
+  res.json({ connected, drive_permission: connected ? (granted ? 'granted' : 'missing') : 'not_connected', active: granted, last_at: getSetting('drive_last_auto_backup_at'), last_error: lastError || null, folder: DRIVE_FOLDER_NAME });
+});
+app.post('/api/backup/drive/now', requireAuth, async (req, res) => { const r = await uploadDriveBackup(); if (r.ok) res.json(r); else res.status(400).json(r); });
