@@ -483,3 +483,56 @@ function confirmDelete(btn, label) {
   setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = label; } }, 5000);
   return false;
 }
+
+// ---- Layout OPÇÃO 3 (escolha do Eduardo): barra embaixo + filtros de cidade em botões ----
+// 3. Filtro por cidade em botões grandes: o <select> continua existindo (escondido) e
+// alimenta a lógica atual; os botões só mudam o valor dele e disparam o evento 'change'.
+function buildCityButtons(id){
+  const sel=document.getElementById(id);
+  if(!sel||sel.dataset.cityButtons)return;
+  sel.dataset.cityButtons='1';
+  sel.style.display='none';
+  const group=document.createElement('div');
+  group.className='city-filter';
+  group.setAttribute('role','group');
+  group.setAttribute('aria-label','Filtrar por cidade');
+  const cities=[''].concat(CITIES);
+  cities.forEach((c)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.className='city-btn'+(c===''?' active':'');
+    b.dataset.city=c;
+    b.textContent=c===''?'Todas':c;
+    b.addEventListener('click',()=>{
+      group.querySelectorAll('.city-btn').forEach((x)=>x.classList.remove('active'));
+      b.classList.add('active');
+      sel.value=c;
+      sel.dispatchEvent(new Event('change'));
+    });
+    group.appendChild(b);
+  });
+  sel.parentNode.insertBefore(group,sel);
+}
+['pay-city-filter','reg-city-filter','stl-city-filter'].forEach(buildCityButtons);
+// 1. Item Backup na barra de navegação: rola até o painel de Backup sem trocar de aba.
+// O clique é capturado no nav antes do handler original das abas.
+const tabsNav=document.querySelector('.tabs');
+if(tabsNav){
+  tabsNav.addEventListener('click',(e)=>{
+    const btn=e.target.closest?e.target.closest('button[data-tab]'):null;
+    if(!btn)return;
+    if(btn.dataset.tab==='backup'){
+      e.stopPropagation();
+      e.preventDefault();
+      tabsNav.querySelectorAll('button').forEach((x)=>x.classList.remove('active'));
+      btn.classList.add('active');
+      const panel=document.getElementById('backup-panel');
+      if(panel)panel.scrollIntoView({behavior:'smooth',block:'start'});
+      return;
+    }
+    setTimeout(()=>{
+      const p=document.getElementById('tab-'+btn.dataset.tab);
+      if(p)p.scrollIntoView({behavior:'smooth',block:'start'});
+    },0);
+  },true);
+}
