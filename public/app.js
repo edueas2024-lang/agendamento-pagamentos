@@ -233,7 +233,7 @@ async function loadPayments() {
         ${p.whatsapp ? `<a class="btn wa" href="${p.whatsapp}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
         <button class="btn" type="button" onclick="togglePaid(${p.id}, ${p.paid ? 0 : 1})">${p.paid ? 'Desfazer pago' : 'Marcar pago'}</button>
         <button class="btn" type="button" onclick="editPayment(${p.id})">Editar</button>
-        <button class="btn danger" type="button" onclick="delPayment(${p.id})">Apagar</button>
+        <button class="btn danger" type="button" onclick="delPayment(${p.id}, this)">Apagar</button>
       </div></div>`;
   }).join('') : '<p class="empty">Nenhum débito por aqui ainda.</p>';
   window._payments = items;
