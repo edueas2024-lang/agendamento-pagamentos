@@ -361,7 +361,7 @@ function groupSettlementsByWeek(raw) { const out = {}; for (const c of Object.ke
     by_city[c].map((s) => `
     <div class="item">
       <div class="top"><div><div class="name">${esc(s.client)}</div><div class="city">${esc(s.city)}</div></div>
-      <div class="value">${money(s.total_cents)}</div><div class="value">Comissão ${String((s.commission_percent != null ? s.commission_percent : commissionFor(s.total_cents).percent)).replace('.', ',')}% — ${money(s.commission_cents != null ? s.commission_cents : commissionFor(s.total_cents).commission_cents)}</div><div class="value">Repasse líquido ${money(s.net_cents != null ? s.net_cents : commissionFor(s.total_cents).net_cents)}</div></div>
+      <div class="value">${money(s.total_cents)}</div></div><div class="commission-box"><div>Comissão ${String((s.commission_percent != null ? s.commission_percent : commissionFor(s.total_cents).percent)).replace('.', ',')}% — ${money(s.commission_cents != null ? s.commission_cents : commissionFor(s.total_cents).commission_cents)}</div><div>Repasse líquido: ${money(s.net_cents != null ? s.net_cents : commissionFor(s.total_cents).net_cents)}</div></div>
       <div class="meta">${fmtDate(s.date)}<br>
         <span class="tag">${esc(s.method1)} — ${money(s.amount1_cents)}</span>
         ${s.method2 ? `<span class="tag">${esc(s.method2)} — ${money(s.amount2_cents || 0)}</span>` : ''}
