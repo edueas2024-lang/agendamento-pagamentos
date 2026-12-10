@@ -122,3 +122,5 @@ fieldset legend { font-size: 13px; font-weight: 600; }
 .password-field { position: relative; display: block; }
 .password-field input { padding-right: 44px; }
 .eye-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; font-size: 16px; cursor: pointer; padding: 6px; line-height: 1; }
+/* Comissão do acerto em caixinha rosa clara (cabe na tela do celular) */
+.item .commission-box { background: var(--pink-light); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 13px; line-height: 1.5; color: var(--pink-dark); max-width: 100%; overflow-wrap: anywhere; }
