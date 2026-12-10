@@ -118,3 +118,10 @@ legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
 .item .tag{font-size:14px;font-weight:700;padding:5px 12px;}
 .item .actions .btn{font-size:15px;padding:10px 14px;}
 #toast{bottom:96px;}
+
+/* OPÇÃO 3 — correção: cabeça do cartão quebra linha no celular (Acertos) */
+.item .top{flex-wrap:wrap;row-gap:2px;}
+.item .top .commission{flex:1 1 100%;font-size:15px;}
+.item .value{white-space:normal;}
+.item .name{overflow-wrap:anywhere;}
+.item{min-width:0;}
