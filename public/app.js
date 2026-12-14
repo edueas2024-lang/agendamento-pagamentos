@@ -138,7 +138,7 @@ $$('.tabs button').forEach((b) => b.addEventListener('click', () => {
   b.classList.add('active');
   $$('.tab-panel').forEach((p) => p.classList.add('hidden'));
   $('#tab-' + b.dataset.tab).classList.remove('hidden');
-  if (b.dataset.tab === 'dashboard') loadDashboard();
+  if (b.dataset.tab === 'dashboard') loadDashboard(); if (b.dataset.tab === 'desistencias') loadDesistencias();
 }));
 $$('[data-cancel]').forEach((b) => b.addEventListener('click', () => {
   $('#' + b.dataset.cancel).classList.add('hidden');
@@ -267,7 +267,7 @@ function fillCityFilter(sel) {
 }
 fillCityFilter($('#pay-city-filter'));
 fillCityFilter($('#reg-city-filter'));
-fillCityFilter($('#stl-city-filter'));
+fillCityFilter($('#stl-city-filter')); fillCityFilter($('#des-city-filter'));
 
 async function loadPayments() {
   const search = $('#pay-search').value;
@@ -659,6 +659,30 @@ function renderDashByCity(recvByCity, byCity) {
     <div class="muted">A receber ${money(recvByCity[c] || 0)} • ${n} acerto${n === 1 ? '' : 's'}</div></div>`;
   }).join('') : '<p class="dash-empty">Nada por cidade ainda.</p>';
 }
+async function loadDesistencias() {
+  try {
+    const { items } = await api('/api/settlements');
+    const city = $('#des-city-filter').value;
+    const latest = {};
+    for (const s of items || []) {
+      const key = String(s.client || '').trim().toLowerCase();
+      if (!key) continue;
+      if (!latest[key] || (s.date || '') > (latest[key].date || '')) latest[key] = s;
+    }
+    let list = Object.values(latest).filter((s) => !s.renewed_bag && !s.debt_payment);
+    if (city) list = list.filter((s) => s.city === city);
+    list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    $('#des-count').textContent = list.length;
+    $('#des-list').innerHTML = list.length ? list.map((s) => `
+      <article class="card item">
+        <div class="row between"><strong>${esc(s.client)}</strong><span class="tag red">Não renovou</span></div>
+        <div class="muted small">${esc(s.city)} • Acerto em ${fmtDate(s.date)}${s.week ? ' • Semana ' + esc(s.week) : ''}</div>
+        <div class="muted small">Último acerto: ${money(s.total_cents)}</div>
+      </article>`).join('')
+      : '<p class="dash-empty">Ninguém desistiu por aqui. 🎉</p>';
+  } catch (err) { /* mantém a lista atual */ }
+}
+$('#des-city-filter').addEventListener('change', loadDesistencias);
 function renderDashRanking(items) {
   const title = $('#dash-ranking-title');
   if (title) title.textContent = dashWeek ? 'Ranking — Semana ' + dashWeek : 'Ranking da semana';
