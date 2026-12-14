@@ -625,6 +625,24 @@ function renderDashByCity(recvByCity, byCity) {
     <div class="muted">A receber ${money(recvByCity[c] || 0)} • ${n} acerto${n === 1 ? '' : 's'}</div></div>`;
   }).join('') : '<p class="dash-empty">Nada por cidade ainda.</p>';
 }
+function renderDashRanking(items) {
+  const title = $('#dash-ranking-title');
+  if (title) title.textContent = dashWeek ? 'Ranking — Semana ' + dashWeek : 'Ranking da semana';
+  const byClient = {};
+  for (const s of items || []) {
+    const key = String(s.client || '').trim().toLowerCase();
+    if (!key) continue;
+    const c = byClient[key] = byClient[key] || { name: s.client, city: s.city, total: 0, renewed: false };
+    c.total += s.total_cents || 0;
+    if (s.renewed_bag && !s.debt_payment) c.renewed = true;
+  }
+  const ranked = Object.values(byClient).sort((a, b) => b.total - a.total).slice(0, 10);
+  const medals = ['🥇', '🥈', '🥉'];
+  $('#dash-ranking').innerHTML = ranked.length ? ranked.map((c, i) => `
+    <div class="dash-row"><div>${medals[i] || (i + 1) + 'º'} <strong>${esc(c.name)}</strong> <span class="muted">• ${esc(c.city)}</span>${c.renewed ? ' <span class="tag green">Renovou</span>' : ''}</div>
+    <div><strong>${money(c.total)}</strong></div></div>`).join('')
+    : '<p class="dash-empty">Nenhum acerto nessa semana ainda.</p>';
+}
 async function loadDashboard() {
   try {
     const pay = await api('/api/payments');
@@ -645,6 +663,7 @@ async function loadDashboard() {
     $('#dash-stl-renewed').textContent = stl.summary.renewed;
     $('#dash-stl-not-renewed').textContent = stl.summary.not_renewed;
     renderDashByCity(dashRecvByCity, stl.by_city);
+    renderDashRanking(stl.items);
   } catch (err) { /* mantém os valores exibidos */ }
 }
 $('#dash-week').addEventListener('change', () => { dashWeek = $('#dash-week').value; loadDashboard(); });
