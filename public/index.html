@@ -165,10 +165,14 @@
         <strong>💾 Backup</strong>
         <span class="badge">Débitos • Cadastros • Acertos</span>
       </div>
-      <p class="muted small">Exporte uma cópia dos dados ou importe um backup anterior.</p>
+      <p class="muted small">Salve uma cópia dentro do próprio app (últimos 10) ou exporte/importe um arquivo.</p>
       <div class="row gap">
-        <button id="export-btn" class="btn small" type="button">Exportar backup</button>
-        <button id="import-btn" class="btn small" type="button">Importar backup</button>
+        <button id="backup-save-btn" class="btn small primary" type="button">Salvar backup no app</button>
+      </div>
+      <div id="backup-list" class="dash-list"></div>
+      <div class="row gap">
+        <button id="export-btn" class="btn small" type="button">Exportar arquivo</button>
+        <button id="import-btn" class="btn small" type="button">Importar arquivo</button>
         <input id="import-file" type="file" accept="application/json,.json" hidden>
       </div>
       <p id="backup-msg" class="muted small"></p>
