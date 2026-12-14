@@ -59,7 +59,7 @@
     <button data-tab="dashboard" class="active" type="button"><span class="nav-ico">📊</span>Dashboard</button>
     <button data-tab="payments" type="button"><span class="nav-ico">💰</span>Débitos</button>
     <button data-tab="registrations" type="button"><span class="nav-ico">📋</span>Cadastros</button>
-    <button data-tab="settlements" type="button"><span class="nav-ico">🤝</span>Acertos</button><button data-tab="connection" type="button"><span class="nav-ico">🔗</span>Conexão</button>
+    <button data-tab="settlements" type="button"><span class="nav-ico">🤝</span>Acertos</button><button data-tab="desistencias" type="button"><span class="nav-ico">🚪</span>Desistências</button><button data-tab="connection" type="button"><span class="nav-ico">🔗</span>Conexão</button>
   </nav>
   <section id="tab-dashboard" class="tab-panel">
     <h2 class="dash-title">Dashboard</h2>
@@ -145,6 +145,15 @@
     </section>
     <form id="stl-form" class="card hidden"><h2>Novo acerto</h2><label>Cliente <input name="client" required></label><label>Cidade <select name="city" required><option value="">Selecione</option><option>Caxias</option><option>Uruçuí</option><option>Teresina</option><option>União</option><option>Matões</option><option>Parnaíba</option></select></label><label>1ª forma de pagamento <select name="method1" required><option>Pix</option><option>Cartão</option><option>Dinheiro</option><option>Vendas Plus</option></select></label><label>Valor da 1ª forma (R$) <span class="money-field"><span class="money-prefix" aria-hidden="true">R$</span><input name="amount1" inputmode="decimal" placeholder="0,00" required></span></label><label>2ª forma de pagamento (opcional) <select name="method2"><option value="">Nenhuma</option><option>Pix</option><option>Cartão</option><option>Dinheiro</option><option>Vendas Plus</option></select></label><label>Valor da 2ª forma (R$) <span class="money-field"><span class="money-prefix" aria-hidden="true">R$</span><input name="amount2" inputmode="decimal" placeholder="0,00"></span></label><p id="stl-commission-preview" class="muted small"></p><label>Data do acerto <input name="date" type="date" required></label><label>Semana <input name="week" placeholder="Ex.: 08 a 14/12" required></label><fieldset><legend>Renovou a sacola?</legend><label class="check"><input type="radio" name="renewed_bag" value="1" required> Sim</label><label class="check"><input type="radio" name="renewed_bag" value="0"> Não</label><label class="check"><input type="radio" name="renewed_bag" value="debt"> Pagamento de débito</label></fieldset><div class="row between"><button class="btn primary" type="submit">Salvar</button><button class="btn" type="button" data-cancel="stl-form">Cancelar</button></div></form>
     <div id="stl-list" class="list"></div>
+  </section>
+  <section id="tab-desistencias" class="tab-panel hidden">
+    <div class="summary">
+      <div class="sum warn"><span>Não renovaram</span><strong id="des-count">0</strong></div>
+    </div>
+    <div class="toolbar">
+      <select id="des-city-filter" aria-label="Filtrar por cidade"></select>
+    </div>
+    <div id="des-list" class="dash-list"></div>
   </section>
   <section id="tab-connection" class="tab-panel hidden">
     <section id="google-panel" class="card">
