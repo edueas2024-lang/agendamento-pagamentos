@@ -380,6 +380,7 @@ function groupSettlementsByWeek(raw) { const out = {}; for (const c of Object.ke
   $('#stl-total').textContent = money(summary.total_cents); const stlComm = $('#stl-commission'); if (stlComm) stlComm.textContent = money(summary.commission_cents || 0);
   $('#stl-renewed').textContent = summary.renewed;
   $('#stl-not-renewed').textContent = summary.not_renewed;
+  const debtNote = $('#stl-debt-note'); if (debtNote) debtNote.textContent = summary.debt_payments ? summary.debt_payments + ' pagamento(s) de débito (fora da conta de renovação)' : '';
   const groups = Object.keys(by_city);
   $('#stl-list').innerHTML = groups.length ? groups.map((c) => `
     <div class="group-title">${esc(c)} (${by_city[c].length})</div>` +
@@ -390,7 +391,7 @@ function groupSettlementsByWeek(raw) { const out = {}; for (const c of Object.ke
       <div class="meta">${fmtDate(s.date)}<br>
         <span class="tag">${esc(s.method1)} — ${money(s.amount1_cents)}</span>
         ${s.method2 ? `<span class="tag">${esc(s.method2)} — ${money(s.amount2_cents || 0)}</span>` : ''}
-        ${s.renewed_bag ? '<span class="tag green">Renovou a sacola</span>' : '<span class="tag red">Não renovou a sacola</span>'}
+        ${s.debt_payment ? '<span class="tag">Pagamento de débito</span>' : s.renewed_bag ? '<span class="tag green">Renovou a sacola</span>' : '<span class="tag red">Não renovou a sacola</span>'}
         <br>Lançado por: ${esc(s.created_by_name || '—')}</div>
       <div class="actions">
         <button class="btn" type="button" onclick="editSettlement(${s.id})">Editar</button>
@@ -412,7 +413,7 @@ $('#stl-form').addEventListener('submit', async (e) => {
     client: f.get('client'), city: f.get('city'), week: f.get('week'), method1: f.get('method1'),
     amount1: f.get('amount1'), method2: f.get('method2') || null,
     amount2: f.get('amount2') || null, date: f.get('date'),
-    renewed_bag: f.get('renewed_bag') === '1',
+    renewed_bag: f.get('renewed_bag') === '1', debt_payment: f.get('renewed_bag') === 'debt',
   };
   try {
     if (editing.settlements) await api('/api/settlements/' + editing.settlements, { method: 'PATCH', body });
@@ -430,7 +431,7 @@ window.editSettlement = (id) => {
   f.amount1.value = fmtBRL(s.amount1_cents);
   f.method2.value = s.method2 || ''; f.amount2.value = s.amount2_cents ? fmtBRL(s.amount2_cents) : '';
   f.date.value = s.date; f.week.value = s.week || '';
-  f.querySelector(`input[name="renewed_bag"][value="${s.renewed_bag ? 1 : 0}"]`).checked = true; updateSettlementCommissionPreview();
+  f.querySelector(`input[name="renewed_bag"][value="${s.debt_payment ? 'debt' : s.renewed_bag ? 1 : 0}"]`).checked = true; updateSettlementCommissionPreview();
   f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
 };
 window.delSettlement = async (id, btn) => {
