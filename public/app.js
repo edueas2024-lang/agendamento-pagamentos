@@ -68,6 +68,7 @@ function showApp() {
   loadPayments();
   loadRegistrations();
   loadSettlements();
+  loadClosing();
   loadDashboard();
 }
 async function checkMe() {
@@ -372,7 +373,47 @@ window.delRegistration = async (id, btn) => {
 };
 
 function fillWeekFilter(weeks) { const sel = $('#stl-week-filter'); const cur = sel.value; sel.innerHTML = '<option value="">Todas as semanas</option>' + weeks.map((w) => '<option value="' + esc(w) + '">' + esc(w) + '</option>').join(''); if (weeks.includes(cur)) sel.value = cur; } // ---------- Acertos ----------
-function groupSettlementsByWeek(raw) { const out = {}; for (const c of Object.keys(raw)) { const byWeek = {}; for (const s of raw[c]) { const k = (s.week || '').trim(); (byWeek[k] = byWeek[k] || []).push(s); } for (const k of Object.keys(byWeek)) out[k ? c + ' — Semana de ' + k : c + ' — Semana não informada'] = byWeek[k]; } return out; } async function loadSettlements() {
+function groupSettlementsByWeek(raw) { const out = {}; for (const c of Object.keys(raw)) { const byWeek = {}; for (const s of raw[c]) { const k = (s.week || '').trim(); (byWeek[k] = byWeek[k] || []).push(s); } for (const k of Object.keys(byWeek)) out[k ? c + ' — Semana de ' + k : c + ' — Semana não informada'] = byWeek[k]; } return out; } let closingWeek = '';
+async function loadClosing() {
+  try {
+    const all = await api('/api/settlements');
+    const weeks = orderWeeksByRecency(all.weeks, all.items);
+    const sel = $('#closing-week');
+    sel.innerHTML = weeks.map((w) => `<option value="${esc(w)}">${esc(w)}</option>`).join('');
+    if (!weeks.includes(closingWeek)) closingWeek = weeks[0] || '';
+    sel.value = closingWeek;
+    const data = closingWeek ? await api('/api/settlements?week=' + encodeURIComponent(closingWeek)) : all;
+    const items = data.items || [];
+    const total = items.reduce((a, s) => a + s.total_cents, 0);
+    const commission = items.reduce((a, s) => a + (s.commission_cents || 0), 0);
+    const net = total - commission;
+    const byCity = {};
+    for (const s of items) { const c = byCity[s.city] = byCity[s.city] || { total: 0, net: 0 }; c.total += s.total_cents; c.net += (s.net_cents != null ? s.net_cents : s.total_cents - (s.commission_cents || 0)); }
+    const renewed = items.filter((s) => s.renewed_bag && !s.debt_payment).length;
+    const bagTotal = items.filter((s) => !s.debt_payment).length;
+    const debt = items.filter((s) => s.debt_payment).length;
+    const cityLines = Object.keys(byCity).sort((a, b) => byCity[b].total - byCity[a].total)
+      .map((c) => c + ': vendido ' + money(byCity[c].total) + ' · repasse ' + money(byCity[c].net));
+    $('#closing-body').innerHTML = items.length ? `
+      <div class="dash-row"><div>Total vendido</div><strong>${money(total)}</strong></div>
+      <div class="dash-row"><div>Comissão</div><strong>${money(commission)}</strong></div>
+      <div class="dash-row"><div>Repasse líquido</div><strong>${money(net)}</strong></div>
+      <div class="group-title">Por cidade</div>
+      ${cityLines.map((l) => `<div class="dash-row"><div>${esc(l)}</div></div>`).join('')}
+      <p class="muted small">Renovaram a sacola: ${renewed} de ${bagTotal}${debt ? ' · Pagamentos de débito: ' + debt : ''}</p>`
+      : '<p class="dash-empty">Nenhum acerto nessa semana ainda.</p>';
+    const text = ['Fechamento da semana ' + closingWeek + ' — Romance Favorita',
+      'Total vendido: ' + money(total),
+      'Comissão: ' + money(commission),
+      'Repasse líquido: ' + money(net),
+      ...cityLines,
+      'Renovaram a sacola: ' + renewed + ' de ' + bagTotal + (debt ? ' · Pagamentos de débito: ' + debt : '')].join('\n');
+    $('#closing-wa').href = 'https://wa.me/?text=' + encodeURIComponent(text);
+    $('#closing-copy').onclick = async () => { try { await navigator.clipboard.writeText(text); toast('Resumo copiado ✓'); } catch { toast('Não consegui copiar'); } };
+  } catch (err) { /* mantém o que já está na tela */ }
+}
+$('#closing-week').addEventListener('change', () => { closingWeek = $('#closing-week').value; loadClosing(); });
+async function loadSettlements() {
   const city = $('#stl-city-filter').value; const week = $('#stl-week-filter').value; const search = ($('#stl-search') ? $('#stl-search').value : '').trim();
   const qs = new URLSearchParams({ city });
   const { by_city: rawByCity, summary, weeks } = await api('/api/settlements?' + qs + (week ? '&week=' + encodeURIComponent(week) : '')); fillWeekFilter(weeks || []); const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); const filteredByCity = {}; for (const c of Object.keys(rawByCity)) { const list = search ? rawByCity[c].filter((s) => norm(s.client).includes(norm(search)) || norm(s.city).includes(norm(search))) : rawByCity[c]; if (list.length) filteredByCity[c] = list; } const by_city = groupSettlementsByWeek(filteredByCity);
@@ -418,7 +459,7 @@ $('#stl-form').addEventListener('submit', async (e) => {
   try {
     if (editing.settlements) await api('/api/settlements/' + editing.settlements, { method: 'PATCH', body });
     else await api('/api/settlements', { method: 'POST', body });
-    e.target.classList.add('hidden'); toast('Acerto salvo ✓'); loadSettlements();
+    e.target.classList.add('hidden'); toast('Acerto salvo ✓'); loadSettlements(); loadClosing();
   } catch (err) { toast(err.message); }
 });
 window.editSettlement = (id) => {
@@ -436,7 +477,7 @@ window.editSettlement = (id) => {
 };
 window.delSettlement = async (id, btn) => {
   if (!confirmDelete(btn, 'Apagar')) return; try {
-  await api('/api/settlements/' + id, { method: 'DELETE' }); toast('Acerto apagado'); loadSettlements(); } catch (err) { toast('Não foi possível apagar: ' + err.message); }
+  await api('/api/settlements/' + id, { method: 'DELETE' }); toast('Acerto apagado'); loadSettlements(); loadClosing(); } catch (err) { toast('Não foi possível apagar: ' + err.message); }
 };
 
 if (new URLSearchParams(location.search).get('google') === 'connected') {
