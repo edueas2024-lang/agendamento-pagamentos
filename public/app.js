@@ -69,6 +69,7 @@ function showApp() {
   loadRegistrations();
   loadSettlements();
   loadClosing();
+  loadBackups();
   loadDashboard();
 }
 async function checkMe() {
@@ -190,6 +191,39 @@ $('#google-sync-btn').addEventListener('click', async () => {
 // Exportar: baixa todos os registros (pagamentos, cadastros e acertos) como
 // backup-AAAA-MM-DD.json, no mesmo formato que POST /api/import aceita.
 // Importar: escolhe um arquivo de backup e envia para POST /api/import.
+async function loadBackups() {
+  try {
+    const { items } = await api('/api/backups');
+    $('#backup-list').innerHTML = items.length ? items.map((b) => `
+      <div class="dash-row"><div><strong>${new Date(b.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</strong>
+      <div class="muted small">${b.counts.payments} débito(s) • ${b.counts.registrations} cadastro(s) • ${b.counts.settlements} acerto(s)${b.created_by_name ? ' • por ' + esc(b.created_by_name) : ''}</div></div>
+      <div class="row gap"><button class="btn small" type="button" onclick="restoreBackup(${b.id}, this)">Restaurar</button>
+      <button class="btn small danger" type="button" onclick="deleteBackup(${b.id}, this)">Apagar</button></div></div>`).join('')
+      : '<p class="dash-empty">Nenhum backup salvo no app ainda.</p>';
+  } catch (err) { /* mantém a lista atual */ }
+}
+$('#backup-save-btn').addEventListener('click', async () => {
+  try {
+    const r = await api('/api/backups', { method: 'POST' });
+    $('#backup-msg').textContent = `Backup salvo no app ✓ (${r.counts.payments} débito(s), ${r.counts.registrations} cadastro(s), ${r.counts.settlements} acerto(s)).`;
+    toast('Backup salvo ✓');
+    loadBackups();
+  } catch (err) { $('#backup-msg').textContent = err.message; }
+});
+window.restoreBackup = async (id, btn) => {
+  if (!confirmDelete(btn, 'Restaurar')) { btn.textContent = 'Substituir tudo? Toque de novo'; return; }
+  try {
+    const r = await api('/api/backups/' + id + '/restore', { method: 'POST' });
+    $('#backup-msg').textContent = `Backup restaurado ✓ (${r.restored.payments} débito(s), ${r.restored.registrations} cadastro(s), ${r.restored.settlements} acerto(s)).`;
+    toast('Backup restaurado ✓');
+    loadPayments(); loadRegistrations(); loadSettlements(); loadClosing(); loadDashboard(); loadBackups();
+  } catch (err) { $('#backup-msg').textContent = err.message; }
+};
+window.deleteBackup = async (id, btn) => {
+  if (!confirmDelete(btn, 'Apagar')) return;
+  try { await api('/api/backups/' + id, { method: 'DELETE' }); toast('Backup apagado'); loadBackups(); }
+  catch (err) { $('#backup-msg').textContent = err.message; }
+};
 $('#export-btn').addEventListener('click', async () => {
   try {
     const res = await fetch('/api/export');
