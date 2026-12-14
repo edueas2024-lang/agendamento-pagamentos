@@ -13,7 +13,26 @@ function toast(msg) {
   t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 3000);
 }
-function money(cents) { return 'R$ ' + (cents / 100).toFixed(2).replace('.', ','); }
+function fmtBRL(cents) { return ((Number(cents) || 0) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function money(cents) { return 'R$ ' + fmtBRL(cents); }
+// Máscara dos campos de valor: digita 1600 e aparece 1.600; a vírgula abre os centavos.
+function maskMoneyInput(input) {
+  const v = input.value.replace(/[^\d,]/g, '');
+  const parts = v.split(',');
+  let int = parts[0].replace(/^0+(?=\d)/, '');
+  const dec = parts.length > 1 ? parts[1].slice(0, 2) : null;
+  int = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  input.value = dec === null ? int : (int || '0') + ',' + dec;
+}
+$$('.money-field input').forEach((input) => {
+  input.addEventListener('input', () => maskMoneyInput(input));
+  input.addEventListener('blur', () => {
+    if (!input.value) return;
+    const cents = parseBRLInput(input.value);
+    input.value = cents ? fmtBRL(cents) : '';
+    input.dispatchEvent(new Event('input'));
+  });
+});
 function fmtDate(iso) {
   if (!iso) return '';
   const [y, m, d] = iso.split('-');
@@ -278,7 +297,7 @@ window.editPayment = (id) => {
   const f = $('#pay-form');
   f.querySelector('h2').textContent = 'Editar débito';
   f.person.value = p.person; f.city.value = p.city; f.phone.value = p.phone || '';
-  f.amount.value = (p.amount_cents / 100).toFixed(2).replace('.', ','); f.due_date.value = p.due_date;
+  f.amount.value = fmtBRL(p.amount_cents); f.due_date.value = p.due_date;
   f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
 };
 window.delPayment = async (id, btn) => {
@@ -350,9 +369,9 @@ window.delRegistration = async (id, btn) => {
 
 function fillWeekFilter(weeks) { const sel = $('#stl-week-filter'); const cur = sel.value; sel.innerHTML = '<option value="">Todas as semanas</option>' + weeks.map((w) => '<option value="' + esc(w) + '">' + esc(w) + '</option>').join(''); if (weeks.includes(cur)) sel.value = cur; } // ---------- Acertos ----------
 function groupSettlementsByWeek(raw) { const out = {}; for (const c of Object.keys(raw)) { const byWeek = {}; for (const s of raw[c]) { const k = (s.week || '').trim(); (byWeek[k] = byWeek[k] || []).push(s); } for (const k of Object.keys(byWeek)) out[k ? c + ' — Semana de ' + k : c + ' — Semana não informada'] = byWeek[k]; } return out; } async function loadSettlements() {
-  const city = $('#stl-city-filter').value; const week = $('#stl-week-filter').value;
+  const city = $('#stl-city-filter').value; const week = $('#stl-week-filter').value; const search = ($('#stl-search') ? $('#stl-search').value : '').trim();
   const qs = new URLSearchParams({ city });
-  const { by_city: rawByCity, summary, weeks } = await api('/api/settlements?' + qs + (week ? '&week=' + encodeURIComponent(week) : '')); fillWeekFilter(weeks || []); const by_city = groupSettlementsByWeek(rawByCity);
+  const { by_city: rawByCity, summary, weeks } = await api('/api/settlements?' + qs + (week ? '&week=' + encodeURIComponent(week) : '')); fillWeekFilter(weeks || []); const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); const filteredByCity = {}; for (const c of Object.keys(rawByCity)) { const list = search ? rawByCity[c].filter((s) => norm(s.client).includes(norm(search)) || norm(s.city).includes(norm(search))) : rawByCity[c]; if (list.length) filteredByCity[c] = list; } const by_city = groupSettlementsByWeek(filteredByCity);
   $('#stl-count').textContent = `${summary.count} acerto${summary.count === 1 ? '' : 's'}`;
   $('#stl-total').textContent = money(summary.total_cents); const stlComm = $('#stl-commission'); if (stlComm) stlComm.textContent = money(summary.commission_cents || 0);
   $('#stl-renewed').textContent = summary.renewed;
@@ -372,10 +391,10 @@ function groupSettlementsByWeek(raw) { const out = {}; for (const c of Object.ke
       <div class="actions">
         <button class="btn" type="button" onclick="editSettlement(${s.id})">Editar</button>
         <button class="btn danger" type="button" onclick="delSettlement(${s.id}, this)">Apagar</button>
-      </div></div>`).join('')).join('') : '<p class="empty">Nenhum acerto por aqui ainda.</p>';
+      </div></div>`).join('')).join('') : (search ? '<p class="empty">Nenhum acerto encontrado para essa busca.</p>' : '<p class="empty">Nenhum acerto por aqui ainda.</p>');
   window._settlements = Object.values(by_city).flat();
 }
-$('#stl-city-filter').addEventListener('change', loadSettlements); $('#stl-week-filter').addEventListener('change', loadSettlements);
+$('#stl-city-filter').addEventListener('change', loadSettlements); $('#stl-week-filter').addEventListener('change', loadSettlements); $('#stl-search').addEventListener('input', loadSettlements);
 $('#stl-new-btn').addEventListener('click', () => {
   editing.settlements = null;
   $('#stl-form').querySelector('h2').textContent = 'Novo acerto';
@@ -404,8 +423,8 @@ window.editSettlement = (id) => {
   const f = $('#stl-form');
   f.querySelector('h2').textContent = 'Editar acerto';
   f.client.value = s.client; f.city.value = s.city; f.method1.value = s.method1;
-  f.amount1.value = (s.amount1_cents / 100).toFixed(2).replace('.', ',');
-  f.method2.value = s.method2 || ''; f.amount2.value = s.amount2_cents ? (s.amount2_cents / 100).toFixed(2).replace('.', ',') : '';
+  f.amount1.value = fmtBRL(s.amount1_cents);
+  f.method2.value = s.method2 || ''; f.amount2.value = s.amount2_cents ? fmtBRL(s.amount2_cents) : '';
   f.date.value = s.date; f.week.value = s.week || '';
   f.querySelector(`input[name="renewed_bag"][value="${s.renewed_bag ? 1 : 0}"]`).checked = true; updateSettlementCommissionPreview();
   f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
