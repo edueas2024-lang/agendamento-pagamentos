@@ -1,7 +1,7 @@
 // Gestão Romance — front-end (fetch API, sem build)
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
-const CITIES = ['Caxias', 'Uruçuí', 'Teresina', 'União', 'Matões', 'Parnaíba'];
+const CITIES = ['Caxias', 'Uruçuí', 'Teresina', 'União', 'Matões', 'Parnaíba', 'Baixa Grande do Ribeiro'];
 const METHODS = ['Pix', 'Cartão', 'Dinheiro', 'Vendas Plus'];
 
 let currentUser = null;

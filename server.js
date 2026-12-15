@@ -20,7 +20,7 @@ const db = process.env.TURSO_DATABASE_URL
   : createClient({ url: 'file:' + path.join(DATA_DIR, 'app.db') });
 async function dbGet(sql, args) { const r = await db.execute({ sql, args: args || [] }); return r.rows[0]; }
 async function dbAll(sql, args) { const r = await db.execute({ sql, args: args || [] }); return r.rows; }
-const CITIES = ['Caxias', 'Uruçuí', 'Teresina', 'União', 'Matões', 'Parnaíba'];
+const CITIES = ['Caxias', 'Uruçuí', 'Teresina', 'União', 'Matões', 'Parnaíba', 'Baixa Grande do Ribeiro'];
 async function initDatabase() {
   await db.execute(`CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
