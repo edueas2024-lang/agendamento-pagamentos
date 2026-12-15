@@ -685,7 +685,7 @@ async function loadDesistencias() {
 $('#des-city-filter').addEventListener('change', loadDesistencias);
 function renderDashRanking(items) {
   const title = $('#dash-ranking-title');
-  if (title) title.textContent = dashWeek ? 'Ranking — Semana ' + dashWeek : 'Ranking da semana';
+  if (title) title.textContent = dashWeek ? '🏆 Ranking — Semana ' + dashWeek : '🏆 Ranking da semana';
   const byClient = {};
   for (const s of items || []) {
     const key = String(s.client || '').trim().toLowerCase();
@@ -715,7 +715,7 @@ async function loadDashboard() {
     const weeks = orderWeeksByRecency(stlAll.weeks, stlAll.items);
     fillDashWeek(weeks);
     const stl = dashWeek ? await api('/api/settlements?week=' + encodeURIComponent(dashWeek)) : stlAll;
-    $('#dash-stl-title').textContent = dashWeek ? 'Acertos — Semana ' + dashWeek : 'Acertos';
+    $('#dash-stl-title').textContent = dashWeek ? '🤝 Acertos — Semana ' + dashWeek : '🤝 Acertos';
     $('#dash-stl-total').textContent = money(stl.summary.total_cents);
     $('#dash-stl-commission').textContent = money(stl.summary.commission_cents || 0);
     $('#dash-stl-renewed').textContent = stl.summary.renewed;

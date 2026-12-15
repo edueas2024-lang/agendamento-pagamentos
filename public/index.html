@@ -64,33 +64,41 @@
   <section id="tab-dashboard" class="tab-panel">
     <h2 class="dash-title">Dashboard</h2>
     <div class="dash-week">
-      <label for="dash-week">Semana:</label>
+      <label for="dash-week">Semana dos acertos e do ranking:</label>
       <select id="dash-week" aria-label="Selecionar semana"></select>
     </div>
-    <div class="summary">
-      <div class="sum"><span>A receber</span><strong id="dash-receivable">R$ 0,00</strong></div>
-      <div class="sum warn"><span>Vencidos</span><strong id="dash-overdue">0</strong></div>
-      <div class="sum warn"><span>Vencem hoje</span><strong id="dash-today">0</strong></div>
-    </div>
     <section class="card">
-      <h2 id="dash-stl-title">Acertos — Semana …</h2>
+      <h2>💰 Débitos</h2>
+      <p class="muted small">Valores que as clientes ainda vão pagar</p>
+      <div class="summary">
+        <div class="sum"><span>Total a receber</span><strong id="dash-receivable">R$ 0,00</strong></div>
+        <div class="sum warn"><span>Débitos vencidos</span><strong id="dash-overdue">0</strong></div>
+        <div class="sum warn"><span>Vencem hoje</span><strong id="dash-today">0</strong></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2 id="dash-stl-title">🤝 Acertos — Semana …</h2>
+      <p class="muted small">Vendas e renovações da semana selecionada</p>
       <div class="summary cols-2">
         <div class="sum"><span>Total vendido</span><strong id="dash-stl-total">R$ 0,00</strong></div>
-        <div class="sum"><span>Comissões</span><strong id="dash-stl-commission">R$ 0,00</strong></div>
+        <div class="sum"><span>Comissão total</span><strong id="dash-stl-commission">R$ 0,00</strong></div>
         <div class="sum ok"><span>Renovaram a sacola</span><strong id="dash-stl-renewed">0</strong></div>
         <div class="sum"><span>Não renovaram</span><strong id="dash-stl-not-renewed">0</strong></div>
       </div>
     </section>
     <section class="card">
-      <h2 id="dash-ranking-title">Ranking da semana</h2>
+      <h2 id="dash-ranking-title">🏆 Ranking da semana</h2>
+      <p class="muted small">Quem mais vendeu na semana selecionada</p>
       <div id="dash-ranking" class="dash-list"></div>
     </section>
     <section class="card">
-      <h2>Próximos cadastros</h2>
+      <h2>📋 Próximos cadastros</h2>
+      <p class="muted small">Cadastros agendados que ainda vão acontecer</p>
       <div id="dash-next-regs" class="dash-list"></div>
     </section>
     <section class="card">
-      <h2>Por cidade</h2>
+      <h2>📍 Por cidade</h2>
+      <p class="muted small">Total a receber e quantidade de acertos em cada cidade</p>
       <div id="dash-by-city" class="dash-list"></div>
     </section>
   </section>
