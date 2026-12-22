@@ -766,6 +766,15 @@ async function loadDashboard() {
     $('#dash-stl-commission').textContent = money(stl.summary.commission_cents || 0);
     $('#dash-stl-renewed').textContent = stl.summary.renewed;
     $('#dash-stl-not-renewed').textContent = stl.summary.not_renewed;
+    const heroTotal = stl.summary.total_cents || 0;
+    const tiers = [[0,18],[4000,18.25],[4500,18.5],[4991,18.75],[6000,19],[7000,19.25],[8500,19.5],[10000,19.75],[11000,20]];
+    let cur = tiers[0], next = null;
+    for (const t of tiers) { if (heroTotal / 100 >= t[0]) cur = t; else { next = t; break; } }
+    $('#hero-greet').textContent = 'Olá, ' + firstName(currentUser ? currentUser.name : '') + '! 👋';
+    $('#hero-week').textContent = dashWeek ? '• ' + dashWeek : '';
+    $('#hero-total').textContent = money(heroTotal);
+    $('#hero-bar-fill').style.width = next ? Math.min(100, Math.round(heroTotal / 100 / next[0] * 100)) + '%' : '100%';
+    $('#hero-meta').textContent = 'Comissão atual: ' + String(cur[1]).replace('.', ',') + '%' + (next ? ' • Faltam ' + money(next[0] * 100 - heroTotal) + ' para ' + String(next[1]).replace('.', ',') + '%' : ' • Faixa máxima 🎉');
     renderDashByCity(dashRecvByCity, stl.by_city);
     renderDashRanking(stl.items);
   } catch (err) { /* mantém os valores exibidos */ }

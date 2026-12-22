@@ -165,3 +165,42 @@ fieldset legend { font-size: 13px; font-weight: 600; }
 .hist-stat .lbl { font-size: 11px; color: var(--muted); }
 .hist-stat .val { font-size: 15px; font-weight: 800; color: var(--pink-dark); }
 .hist-wa { display: block; text-align: center; background: #25d366; color: #fff; font-weight: 700; border-radius: 12px; padding: 13px; text-decoration: none; margin-top: 14px; }
+
+/* ===== Visual moderno (prévia aprovada em 22/12/2026) ===== */
+:root { --pink: #ec1c6e; --pink-dark: #b3124f; --wine: #7a0c3a; --bg: #fff3f7; --border: #f6d3e0; --text: #2b1220; --muted: #9a7284; }
+body { background: linear-gradient(180deg, #ffe9f1 0, #fff7fa 220px, #fff7fa 100%); }
+#app-view { padding: 14px 14px 110px; }
+header { background: linear-gradient(120deg, #ec1c6e, #b3124f 60%, #7a0c3a); border-radius: 22px; padding: 16px; margin: 4px 0 14px; color: #fff; box-shadow: 0 12px 28px rgba(179,18,79,.28); align-items: center; }
+header .logo { color: #ffd3e4; }
+header h1 { color: #fff; font-size: 21px; }
+.user-chip { color: #fff; }
+.user-chip .btn { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.35); color: #fff; border-radius: 999px; }
+.card, .item, .login-card { border: 0; border-radius: 20px; box-shadow: 0 6px 20px rgba(179,18,79,.08); }
+.card { padding: 16px; margin-bottom: 14px; }
+.item { padding: 14px; }
+.card h2 { font-size: 15px; }
+.sum { background: #fff0f5; border: 0; border-radius: 16px; padding: 12px; }
+.sum strong { font-size: 16px; color: var(--pink-dark); }
+.btn { border-radius: 12px; border-color: var(--border); }
+.btn.primary, .login-tabs button.active { background: linear-gradient(120deg, #ec1c6e, #b3124f); border-color: transparent; box-shadow: 0 6px 16px rgba(236,28,110,.3); }
+input, select, textarea { border-radius: 12px; background: #fffafc; padding: 11px 12px; }
+input:focus, select:focus { outline: 2px solid rgba(236,28,110,.35); border-color: var(--pink); }
+.badge, .tag { font-weight: 700; }
+.group-title { font-size: 15px; margin: 14px 2px 8px; }
+.dash-title { font-size: 18px; color: var(--text); margin: 4px 2px 10px; }
+#login-view { background: linear-gradient(150deg, #ec1c6e, #7a0c3a); }
+.login-card { border-radius: 26px; padding: 28px 24px; }
+.tabs { left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); border: 0; border-radius: 22px; box-shadow: 0 14px 34px rgba(122,12,58,.22); padding: 6px; background: rgba(255,255,255,.96); }
+.tabs button { border-radius: 16px; min-height: 50px; }
+.tabs button.active { background: linear-gradient(120deg, #ec1c6e, #b3124f); color: #fff; box-shadow: 0 6px 16px rgba(236,28,110,.35); }
+.hero { background: linear-gradient(130deg, #ec1c6e, #b3124f 55%, #7a0c3a); border-radius: 24px; padding: 18px 16px 16px; color: #fff; margin-bottom: 14px; box-shadow: 0 14px 30px rgba(179,18,79,.3); }
+.hero-greet { font-size: 21px; font-weight: 800; }
+.hero-sub { font-size: 13px; color: #ffd3e4; margin: 2px 0 14px; }
+.hero-card { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28); border-radius: 18px; padding: 14px; }
+.hero-lbl { font-size: 11px; font-weight: 700; letter-spacing: .6px; color: #ffd3e4; }
+.hero-total { font-size: 30px; font-weight: 800; margin: 4px 0 10px; }
+.hero-bar { height: 8px; background: rgba(255,255,255,.28); border-radius: 999px; overflow: hidden; }
+#hero-bar-fill { height: 100%; width: 0; background: #fff; border-radius: 999px; transition: width .5s; }
+.hero-meta { font-size: 12px; color: #ffe3ee; margin-top: 8px; }
+.hist-sheet { border-radius: 24px 24px 0 0; }
+.hist-head, .hist-stat { background: #fff0f5; border-radius: 16px; }
