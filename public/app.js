@@ -410,7 +410,7 @@ function fillWeekFilter(weeks) { const sel = $('#stl-week-filter'); const cur = 
 function groupSettlementsByWeek(raw) { const out = {}; for (const c of Object.keys(raw)) { const byWeek = {}; for (const s of raw[c]) { const k = (s.week || '').trim(); (byWeek[k] = byWeek[k] || []).push(s); } for (const k of Object.keys(byWeek)) out[k ? c + ' — Semana de ' + k : c + ' — Semana não informada'] = byWeek[k]; } return out; } let closingWeek = '';
 async function loadClosing() {
   try {
-    const all = await api('/api/settlements');
+    const all = await api('/api/settlements'); window._allSettlements = all.items || [];
     const weeks = orderWeeksByRecency(all.weeks, all.items);
     const sel = $('#closing-week');
     sel.innerHTML = weeks.map((w) => `<option value="${esc(w)}">${esc(w)}</option>`).join('');
@@ -540,13 +540,17 @@ function updateSettlementCommissionPreview() {
   const f = $('#stl-form'); const el = $('#stl-commission-preview');
   if (!f || !el) return;
   const total = parseBRLInput(f.amount1 ? f.amount1.value : '') + parseBRLInput(f.amount2 ? f.amount2.value : '');
-  if (!total) { el.textContent = 'Comissão calculada automaticamente: —'; return; }
-  const c = commissionFor(total);
-  el.textContent = 'Comissão calculada automaticamente: ' + String(c.percent).replace('.', ',') + '% — ' + money(c.commission_cents) + ' | Repasse líquido: ' + money(c.net_cents);
+  if (!total) { el.textContent = 'Comissão calculada automaticamente pela soma da semana: —'; return; }
+  const week = f.week ? f.week.value.trim() : '';
+  const others = (window._allSettlements || []).filter((s) => (s.week || '').trim() === week && s.id !== editing.settlements).reduce((a, s) => a + (s.total_cents || 0), 0);
+  const weekTotal = others + total;
+  const percent = commissionFor(weekTotal).percent;
+  const commissionCents = Math.round(total * percent / 100);
+  el.textContent = 'Comissão pela soma da semana (' + money(weekTotal) + '): ' + String(percent).replace('.', ',') + '% — neste acerto ' + money(commissionCents) + ' | Repasse líquido: ' + money(total - commissionCents);
 }
  
 const stlFormForPreview = $('#stl-form');
-if (stlFormForPreview) ['amount1', 'amount2'].forEach((n) => { if (stlFormForPreview[n]) stlFormForPreview[n].addEventListener('input', updateSettlementCommissionPreview); });
+if (stlFormForPreview) ['amount1', 'amount2', 'week'].forEach((n) => { if (stlFormForPreview[n]) stlFormForPreview[n].addEventListener('input', updateSettlementCommissionPreview); });
 updateSettlementCommissionPreview();
 
 // ---- Confirmação de exclusão no próprio botão (sem a caixa de diálogo nativa do navegador) ----
