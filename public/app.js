@@ -138,7 +138,7 @@ $$('.tabs button').forEach((b) => b.addEventListener('click', () => {
   b.classList.add('active');
   $$('.tab-panel').forEach((p) => p.classList.add('hidden'));
   $('#tab-' + b.dataset.tab).classList.remove('hidden');
-  if (b.dataset.tab === 'dashboard') loadDashboard(); if (b.dataset.tab === 'desistencias') loadDesistencias();
+  if (b.dataset.tab === 'dashboard') loadDashboard(); if (b.dataset.tab === 'desistencias') loadDesistencias(); if (b.dataset.tab === 'connection') loadAudit();
 }));
 $$('[data-cancel]').forEach((b) => b.addEventListener('click', () => {
   $('#' + b.dataset.cancel).classList.add('hidden');
@@ -191,6 +191,13 @@ $('#google-sync-btn').addEventListener('click', async () => {
 // Exportar: baixa todos os registros (pagamentos, cadastros e acertos) como
 // backup-AAAA-MM-DD.json, no mesmo formato que POST /api/import aceita.
 // Importar: escolhe um arquivo de backup e envia para POST /api/import.
+async function loadAudit() {
+  try {
+    const { items } = await api('/api/audit');
+    $('#audit-list').innerHTML = items.length ? items.map((a) => `<div class="dash-row"><div><strong>${esc(a.action)}</strong> — ${esc(a.detail || '')}<br><span class="muted small">por ${esc(a.user_name || '—')} em ${new Date(a.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</span></div></div>`).join('')
+      : '<p class="dash-empty">Nenhuma exclusão registrada ainda.</p>';
+  } catch (err) { /* mantém a lista atual */ }
+}
 async function loadBackups() {
   try {
     const { items } = await api('/api/backups');
