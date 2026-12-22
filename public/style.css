@@ -204,3 +204,34 @@ input:focus, select:focus { outline: 2px solid rgba(236,28,110,.35); border-colo
 .hero-meta { font-size: 12px; color: #ffe3ee; margin-top: 8px; }
 .hist-sheet { border-radius: 24px 24px 0 0; }
 .hist-head, .hist-stat { background: #fff0f5; border-radius: 16px; }
+
+/* ===== Modo escuro (prévia aprovada em 22/12/2026) ===== */
+body.dark { --bg: #160710; --card: #25111c; --text: #ffffff; --muted: #c9a3b5; --border: #452233; --pink-light: #3a1626; background: linear-gradient(180deg, #2b0a1a 0, #160710 260px, #12050c 100%); color: var(--text); }
+body.dark .card, body.dark .item, body.dark .login-card { background: #25111c; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+body.dark .sum { background: #301627; }
+body.dark .sum strong { color: #ff7fab; }
+body.dark input, body.dark select, body.dark textarea { background: #1d0d16; color: #fff; border-color: #452233; }
+body.dark .btn { background: #301627; color: #fff; border-color: #452233; }
+body.dark .btn.primary { background: linear-gradient(120deg, #ec1c6e, #b3124f); }
+body.dark .btn.danger { color: #ff8fa3; }
+body.dark .tabs { background: rgba(29,13,22,.97); box-shadow: 0 14px 34px rgba(0,0,0,.55); }
+body.dark .tabs button { color: #c9a3b5; }
+body.dark .tabs button.active { background: linear-gradient(120deg, #ec1c6e, #b3124f); color: #fff; }
+body.dark .dash-title, body.dark .card h2 { color: #fff; }
+body.dark .group-title { color: #ff7fab; }
+body.dark .item .value, body.dark .name.hist, body.dark strong.hist { color: #ff7fab; }
+body.dark .item .commission-box { background: #301627; border-color: #452233; color: #ffb3c9; }
+body.dark .tag { background: #3a1626; color: #ffb3c9; }
+body.dark .tag.green { background: #123524; color: #7be2a8; }
+body.dark .tag.red { background: #3d1420; color: #ff8fa3; }
+body.dark .badge { background: #3a1626; color: #ffb3c9; }
+body.dark .city-select-btn, body.dark .city-menu { background: #25111c; color: #fff; border-color: #452233; }
+body.dark .city-option { color: #fff; }
+body.dark .city-option:hover, body.dark .city-option.active { background: #3a1626; color: #ffb3c9; }
+body.dark .hist-sheet { background: #25111c; color: #fff; }
+body.dark .hist-head, body.dark .hist-stat { background: #301627; }
+body.dark .hist-stat .val { color: #ff7fab; }
+body.dark .login-tabs button { background: #301627; color: #fff; border-color: #452233; }
+body.dark .login-tabs button.active { background: linear-gradient(120deg, #ec1c6e, #b3124f); }
+body.dark fieldset { border-color: #452233; }
+body.dark #dash-week, body.dark #stl-week-filter { background-color: #1d0d16; color: #fff; }

@@ -798,3 +798,13 @@ if (installBtn) installBtn.addEventListener('click', async () => {
   deferredInstall = null;
 });
 window.addEventListener('appinstalled', () => { const b = $('#install-btn'); if (b) b.classList.add('hidden'); });
+
+// ---------- Modo escuro ----------
+function applyTheme(dark) {
+  document.body.classList.toggle('dark', !!dark);
+  const b = $('#theme-btn'); if (b) b.textContent = dark ? '☀️' : '🌙';
+  try { localStorage.setItem('gestao-romance-theme', dark ? 'dark' : 'light'); } catch (e) {}
+}
+try { applyTheme(localStorage.getItem('gestao-romance-theme') === 'dark'); } catch (e) {}
+const themeBtn = $('#theme-btn');
+if (themeBtn) themeBtn.addEventListener('click', () => applyTheme(!document.body.classList.contains('dark')));
