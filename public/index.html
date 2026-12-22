@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gestão Romance — Romance Favorita</title>
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#b3124f">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Gestão Romance">
 </head>
 <body>
 <div id="login-view" class="hidden">
@@ -40,7 +48,7 @@
     <div class="user-chip">
       <span id="user-name"></span>
       <button id="new-user-btn" class="btn small" type="button">Criar conta</button><button id="change-password-btn" class="btn small" type="button">Trocar senha</button>
-      <button id="logout-btn" class="btn small" type="button">Sair</button>
+      <button id="install-btn" class="btn small hidden" type="button">📲 Instalar app</button><button id="logout-btn" class="btn small" type="button">Sair</button>
     </div>
   </header>
   <form id="new-user-form" class="card hidden">

@@ -780,3 +780,21 @@ async function loadDashboard() {
   } catch (err) { /* mantém os valores exibidos */ }
 }
 $('#dash-week').addEventListener('change', () => { dashWeek = $('#dash-week').value; loadDashboard(); });
+
+// ---------- Instalável pelo navegador (PWA) ----------
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(() => {}); }
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstall = e;
+  const b = $('#install-btn'); if (b) b.classList.remove('hidden');
+});
+const installBtn = $('#install-btn');
+if (installBtn) installBtn.addEventListener('click', async () => {
+  if (!deferredInstall) { toast('No menu do navegador, toque em "Instalar app" ou "Adicionar à tela inicial"'); return; }
+  deferredInstall.prompt();
+  const choice = await deferredInstall.userChoice.catch(() => null);
+  if (choice && choice.outcome === 'accepted') { installBtn.classList.add('hidden'); toast('App instalado ✓'); }
+  deferredInstall = null;
+});
+window.addEventListener('appinstalled', () => { const b = $('#install-btn'); if (b) b.classList.add('hidden'); });
