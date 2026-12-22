@@ -151,3 +151,17 @@ fieldset legend { font-size: 13px; font-weight: 600; }
 .money-field{position:relative;display:block}
 .money-field .money-prefix{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:14px;font-weight:600;color:var(--muted);pointer-events:none}
 .money-field input{padding-left:38px}
+
+/* Histórico da cliente */
+.name.hist, strong.hist { cursor: pointer; color: var(--pink-dark); text-decoration: underline dotted; text-underline-offset: 3px; }
+.hist-overlay { position: fixed; inset: 0; background: rgba(60,10,30,.45); z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+.hist-overlay.hidden { display: none; }
+.hist-sheet { background: #fff; width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 18px 16px 26px; position: relative; }
+.hist-close { position: absolute; top: 10px; right: 12px; border: 0; background: #fdeef4; color: var(--pink-dark); width: 34px; height: 34px; border-radius: 50%; font-size: 15px; cursor: pointer; }
+.hist-head { background: #fdeef4; border-radius: 12px; padding: 12px 44px 12px 12px; margin-bottom: 12px; }
+.hist-head .name { font-size: 18px; font-weight: 800; }
+.hist-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.hist-stat { background: #fdeef4; border-radius: 12px; padding: 10px 6px; text-align: center; }
+.hist-stat .lbl { font-size: 11px; color: var(--muted); }
+.hist-stat .val { font-size: 15px; font-weight: 800; color: var(--pink-dark); }
+.hist-wa { display: block; text-align: center; background: #25d366; color: #fff; font-weight: 700; border-radius: 12px; padding: 13px; text-decoration: none; margin-top: 14px; }

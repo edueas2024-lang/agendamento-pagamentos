@@ -282,7 +282,7 @@ async function loadPayments() {
     const overdue = !p.paid && p.due_date < today;
     const dueToday = !p.paid && p.due_date === today;
     return `<div class="item ${p.paid ? 'done' : ''}">
-      <div class="top"><div><div class="name">${esc(p.person)}</div><div class="city">${esc(p.city)}</div></div>
+      <div class="top"><div><div class="name hist" title="Ver histórico" onclick="${histOnclick(p.person)}">${esc(p.person)}</div><div class="city">${esc(p.city)}</div></div>
       <div class="value">${money(p.amount_cents)}</div></div>
       <div class="meta">Vencimento: ${fmtDate(p.due_date)}
         ${p.paid ? ' <span class="tag green">Pago</span>' : overdue ? ' <span class="tag red">Vencido</span>' : dueToday ? ' <span class="tag">Vence hoje</span>' : ''}
@@ -352,7 +352,7 @@ async function loadRegistrations() {
   const { items } = await api('/api/registrations?' + qs);
   $('#reg-list').innerHTML = items.length ? items.map((r) => `
     <div class="item ${r.done ? 'done' : ''}">
-      <div class="top"><div><div class="name">${esc(r.person)}</div><div class="city">${esc(r.city)}</div></div>
+      <div class="top"><div><div class="name hist" title="Ver histórico" onclick="${histOnclick(r.person)}">${esc(r.person)}</div><div class="city">${esc(r.city)}</div></div>
       <div class="value">${fmtDate(r.date)} ${esc(r.time)}</div></div>
       <div class="meta">${r.done ? '<span class="tag green">Realizado</span>' : '<span class="tag">Pendente</span>'}
         ${r.sync_status === 'synced' ? ' <span class="tag">📅 Agenda</span>' : r.sync_status === 'failed' ? ' <span class="tag red">Falha na Agenda</span>' : ''}
@@ -446,6 +446,41 @@ async function loadClosing() {
     $('#closing-copy').onclick = async () => { try { await navigator.clipboard.writeText(text); toast('Resumo copiado ✓'); } catch { toast('Não consegui copiar'); } };
   } catch (err) { /* mantém o que já está na tela */ }
 }
+
+// ---------- Histórico da cliente ----------
+function histOnclick(name) { return "openClientHistory(decodeURIComponent('" + encodeURIComponent(String(name || '')).replace(/'/g, '%27') + "'))"; }
+const normName = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+window.openClientHistory = async (name) => {
+  const overlay = $('#client-history'); const body = $('#hist-body');
+  body.innerHTML = '<p class="muted">Carregando histórico…</p>';
+  overlay.classList.remove('hidden');
+  try {
+    const [stl, pay, reg] = await Promise.all([api('/api/settlements'), api('/api/payments'), api('/api/registrations')]);
+    const key = normName(name);
+    const acertos = (stl.items || []).filter((x) => normName(x.client) === key).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const debitos = (pay.items || []).filter((x) => normName(x.person) === key);
+    const abertos = debitos.filter((x) => !x.paid);
+    const cad = (reg.items || []).find((x) => normName(x.person) === key);
+    const city = (acertos[0] && acertos[0].city) || (debitos[0] && debitos[0].city) || (cad && cad.city) || '';
+    const total = acertos.reduce((a, x) => a + (x.total_cents || 0), 0);
+    const bag = acertos.filter((x) => !x.debt_payment);
+    const renovou = bag.filter((x) => x.renewed_bag).length;
+    const wa = (debitos.find((x) => x.whatsapp) || {}).whatsapp || (cad && cad.whatsapp) || '';
+    body.innerHTML = `
+      <div class="hist-head"><div class="name">${esc(name)}</div><div class="muted small">📍 ${esc(city || 'Cidade não informada')}</div></div>
+      <div class="hist-stats">
+        <div class="hist-stat"><div class="lbl">Total vendido</div><div class="val">${money(total)}</div></div>
+        <div class="hist-stat"><div class="lbl">Acertos</div><div class="val">${acertos.length}</div></div>
+        <div class="hist-stat"><div class="lbl">Renovou a sacola</div><div class="val">${renovou} de ${bag.length}</div></div>
+      </div>
+      ${abertos.length ? `<div class="group-title">Débitos em aberto (${abertos.length}) — ${money(abertos.reduce((a, x) => a + x.amount_cents, 0))}</div>` + abertos.map((x) => `<div class="dash-row"><div>Vence ${fmtDate(x.due_date)}</div><strong>${money(x.amount_cents)}</strong></div>`).join('') : '<p class="muted small">Nenhum débito em aberto. ✓</p>'}
+      <div class="group-title">Acertos recentes</div>
+      ${acertos.length ? acertos.map((x) => `<div class="dash-row"><div>${x.week ? 'Semana ' + esc(x.week) : fmtDate(x.date)} ${x.debt_payment ? '<span class="tag">Pagamento de débito</span>' : x.renewed_bag ? '<span class="tag green">Renovou a sacola</span>' : '<span class="tag red">Não renovou</span>'}</div><strong>${money(x.total_cents)}</strong></div>`).join('') : '<p class="muted small">Nenhum acerto lançado ainda.</p>'}
+      ${wa ? `<a class="hist-wa" href="${wa}" target="_blank" rel="noopener">Chamar no WhatsApp</a>` : ''}`;
+  } catch (err) { body.innerHTML = '<p class="muted">Não consegui carregar o histórico agora.</p>'; }
+};
+$('#hist-close').addEventListener('click', () => $('#client-history').classList.add('hidden'));
+$('#client-history').addEventListener('click', (e) => { if (e.target.id === 'client-history') e.target.classList.add('hidden'); });
 $('#closing-week').addEventListener('change', () => { closingWeek = $('#closing-week').value; loadClosing(); });
 async function loadSettlements() {
   const city = $('#stl-city-filter').value; const week = $('#stl-week-filter').value; const search = ($('#stl-search') ? $('#stl-search').value : '').trim();
@@ -461,7 +496,7 @@ async function loadSettlements() {
     <div class="group-title">${esc(c)} (${by_city[c].length})</div>` +
     by_city[c].map((s) => `
     <div class="item">
-      <div class="top"><div><div class="name">${esc(s.client)}</div><div class="city">${esc(s.city)}</div></div>
+      <div class="top"><div><div class="name hist" title="Ver histórico" onclick="${histOnclick(s.client)}">${esc(s.client)}</div><div class="city">${esc(s.city)}</div></div>
       <div class="value">${money(s.total_cents)}</div></div><div class="commission-box"><div>Comissão ${String((s.commission_percent != null ? s.commission_percent : commissionFor(s.total_cents).percent)).replace('.', ',')}% — ${money(s.commission_cents != null ? s.commission_cents : commissionFor(s.total_cents).commission_cents)}</div><div>Repasse líquido: ${money(s.net_cents != null ? s.net_cents : commissionFor(s.total_cents).net_cents)}</div></div>
       <div class="meta">${fmtDate(s.date)}<br>
         <span class="tag">${esc(s.method1)} — ${money(s.amount1_cents)}</span>
@@ -679,7 +714,7 @@ async function loadDesistencias() {
     $('#des-count').textContent = list.length;
     $('#des-list').innerHTML = list.length ? list.map((s) => `
       <article class="card item">
-        <div class="row between"><strong>${esc(s.client)}</strong><span class="tag red">Não renovou</span></div>
+        <div class="row between"><strong class="hist" title="Ver histórico" onclick="${histOnclick(s.client)}">${esc(s.client)}</strong><span class="tag red">Não renovou</span></div>
         <div class="muted small">${esc(s.city)} • Acerto em ${fmtDate(s.date)}${s.week ? ' • Semana ' + esc(s.week) : ''}</div>
         <div class="muted small">Último acerto: ${money(s.total_cents)}</div>
       </article>`).join('')
