@@ -235,3 +235,7 @@ body.dark .login-tabs button { background: #301627; color: #fff; border-color: #
 body.dark .login-tabs button.active { background: linear-gradient(120deg, #ec1c6e, #b3124f); }
 body.dark fieldset { border-color: #452233; }
 body.dark #dash-week, body.dark #stl-week-filter { background-color: #1d0d16; color: #fff; }
+
+/* Ícones do menu inferior sem cores, só contorno (igual à prévia) */
+.nav-ico { display: inline-flex; }
+.nav-ico svg { width: 21px; height: 21px; }
