@@ -755,6 +755,7 @@ async function loadDashboard() {
     dashRecvByCity = {};
     for (const p of pay.items || []) if (!p.paid) dashRecvByCity[p.city] = (dashRecvByCity[p.city] || 0) + p.amount_cents;
     const { items: regs } = await api('/api/registrations');
+    loadSacolas40(pay.items || [], regs || []);
     renderDashNextRegs(regs);
     const stlAll = await api('/api/settlements');
     const weeks = orderWeeksByRecency(stlAll.weeks, stlAll.items);
@@ -807,3 +808,41 @@ function applyTheme(dark) {
 try { applyTheme(localStorage.getItem('gestao-romance-theme') === 'dark'); } catch (e) {}
 const themeBtn = $('#theme-btn');
 if (themeBtn) themeBtn.addEventListener('click', () => applyTheme(!document.body.classList.contains('dark')));
+
+// ---------- Lembrete dos 40 dias ----------
+async function loadSacolas40(payments, regs) {
+  const box = $('#dash-sacolas40'); if (!box) return;
+  try {
+    const { items: stls } = await api('/api/settlements');
+    const norm = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    const byClient = {};
+    const ensure = (name, city) => byClient[norm(name)] = byClient[norm(name)] || { name, city, start: null, active: false, wa: null };
+    for (const r of regs || []) { const c = ensure(r.person, r.city); if (r.whatsapp) c.wa = r.whatsapp; }
+    for (const p of payments || []) { const c = ensure(p.person, p.city); if (p.whatsapp) c.wa = p.whatsapp; }
+    // eventos em ordem de data: cadastro inicia a sacola; acerto renovado reinicia; não renovou encerra
+    const events = [];
+    for (const r of regs || []) events.push({ name: r.person, city: r.city, date: r.date, type: 'start' });
+    for (const s of stls || []) events.push({ name: s.client, city: s.city, date: s.date, type: s.debt_payment ? 'debt' : (s.renewed_bag ? 'start' : 'end') });
+    events.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    for (const e of events) {
+      const c = ensure(e.name, e.city); c.city = e.city || c.city;
+      if (e.type === 'start') { c.start = e.date; c.active = true; }
+      else if (e.type === 'end') { c.active = false; }
+    }
+    const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+    today.setHours(0, 0, 0, 0);
+    const list = Object.values(byClient).filter((c) => c.active && c.start).map((c) => {
+      const start = new Date(c.start + 'T00:00:00');
+      c.days = Math.floor((today - start) / 86400000);
+      return c;
+    }).filter((c) => c.days >= 33).sort((a, b) => b.days - a.days).slice(0, 10);
+    if (!list.length) { box.innerHTML = '<p class="muted small">Nenhuma sacola perto dos 40 dias. ✓</p>'; return; }
+    const late = list.filter((c) => c.days > 40).length;
+    box.innerHTML = list.map((c) => {
+      const left = 40 - c.days;
+      const badge = left < 0 ? '<span class="tag red">⚠️ Atrasada</span>' : (left <= 2 ? `<span class="tag red">⏰ Vence em ${left} dia${left === 1 ? '' : 's'}</span>` : `<span class="tag">⏰ Vence em ${left} dias</span>`);
+      const wa = c.wa ? ` <a class="btn wa small" target="_blank" rel="noopener" href="${c.wa}?text=${encodeURIComponent('Oi, ' + firstName(c.name) + '! Sua sacola está perto de completar 40 dias. Como estão as vendas? Qualquer dúvida me chama aqui. — Romance Favorita')}">WhatsApp</a>` : '';
+      return `<div class="rank-row"><span class="rank-pos">🛍️</span><span class="rank-name"><strong class="hist" onclick="openClientHistory('${encodeURIComponent(c.name)}')">${esc(c.name)}</strong><span class="muted"> • ${esc(c.city)} — ${c.days} dias com a sacola</span><br>${badge}</span><span>${wa}</span></div>`;
+    }).join('') + `<p class="muted small" style="margin-top:8px">Resumo: ${list.length} sacola${list.length === 1 ? '' : 's'} em atenção${late ? ` • <strong>${late} atrasada${late === 1 ? '' : 's'}</strong>` : ''}</p>`;
+  } catch (e) { box.innerHTML = ''; }
+}
