@@ -239,3 +239,11 @@ body.dark #dash-week, body.dark #stl-week-filter { background-color: #1d0d16; co
 /* Ícones do menu inferior sem cores, só contorno (igual à prévia) */
 .nav-ico { display: inline-flex; }
 .nav-ico svg { width: 21px; height: 21px; }
+
+/* Ranking da semana: só as 5 primeiras, linhas alinhadas */
+.rank-row { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px; font-size: 13px; padding: 7px 2px; border-bottom: 1px solid var(--border); }
+.rank-row:last-child { border-bottom: 0; }
+.rank-pos { text-align: center; font-weight: 800; color: var(--pink-dark); }
+body.dark .rank-pos { color: #ff7fab; }
+.rank-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-value { white-space: nowrap; font-variant-numeric: tabular-nums; }

@@ -740,11 +740,10 @@ function renderDashRanking(items) {
     c.total += s.total_cents || 0;
     if (s.renewed_bag && !s.debt_payment) c.renewed = true;
   }
-  const ranked = Object.values(byClient).sort((a, b) => b.total - a.total).slice(0, 10);
+  const ranked = Object.values(byClient).sort((a, b) => b.total - a.total).slice(0, 5);
   const medals = ['🥇', '🥈', '🥉'];
   $('#dash-ranking').innerHTML = ranked.length ? ranked.map((c, i) => `
-    <div class="dash-row"><div>${medals[i] || (i + 1) + 'º'} <strong>${esc(c.name)}</strong> <span class="muted">• ${esc(c.city)}</span>${c.renewed ? ' <span class="tag green">Renovou</span>' : ''}</div>
-    <div><strong>${money(c.total)}</strong></div></div>`).join('')
+    <div class="rank-row"><span class="rank-pos">${medals[i] || (i + 1) + 'º'}</span><span class="rank-name"><strong>${esc(c.name)}</strong><span class="muted"> • ${esc(c.city)}</span>${c.renewed ? ' <span class="tag green">Renovou</span>' : ''}</span><strong class="rank-value">${money(c.total)}</strong></div>`).join('')
     : '<p class="dash-empty">Nenhum acerto nessa semana ainda.</p>';
 }
 async function loadDashboard() {
