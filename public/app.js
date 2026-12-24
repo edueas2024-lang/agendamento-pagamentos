@@ -317,7 +317,7 @@ $('#pay-new-btn').addEventListener('click', () => {
   editing.payments = null;
   $('#pay-form').querySelector('h2').textContent = 'Novo débito';
   $('#pay-form').reset();
-  $('#pay-form').classList.remove('hidden');
+  openModal('pay-modal', $('#pay-form').person);
 });
 $('#pay-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -326,7 +326,7 @@ $('#pay-form').addEventListener('submit', async (e) => {
   try {
     if (editing.payments) await api('/api/payments/' + editing.payments, { method: 'PATCH', body });
     else await api('/api/payments', { method: 'POST', body });
-    e.target.classList.add('hidden'); toast('Débito salvo ✓'); loadPayments();
+    closeModal('pay-modal'); toast('Débito salvo ✓'); loadPayments();
   } catch (err) { toast(err.message); }
 });
 $('#pay-lookup-btn').addEventListener('click', async () => {
@@ -344,7 +344,7 @@ window.editPayment = (id) => {
   f.querySelector('h2').textContent = 'Editar débito';
   f.person.value = p.person; f.city.value = p.city; f.phone.value = p.phone || '';
   f.amount.value = fmtBRL(p.amount_cents); f.due_date.value = p.due_date;
-  f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
+  openModal('pay-modal');
 };
 window.delPayment = async (id, btn) => {
   if (!confirmDelete(btn, 'Apagar')) return; try {
@@ -379,7 +379,7 @@ $('#reg-new-btn').addEventListener('click', () => {
   editing.registrations = null;
   $('#reg-form').querySelector('h2').textContent = 'Novo cadastro';
   $('#reg-form').reset();
-  $('#reg-form').classList.remove('hidden');
+  openModal('reg-modal', $('#reg-form').person);
 });
 $('#reg-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -388,7 +388,7 @@ $('#reg-form').addEventListener('submit', async (e) => {
   try {
     if (editing.registrations) await api('/api/registrations/' + editing.registrations, { method: 'PATCH', body });
     else await api('/api/registrations', { method: 'POST', body });
-    e.target.classList.add('hidden'); toast('Cadastro salvo ✓'); loadRegistrations();
+    closeModal('reg-modal'); toast('Cadastro salvo ✓'); loadRegistrations();
   } catch (err) { toast(err.message); }
 });
 $('#reg-lookup-btn').addEventListener('click', async () => {
@@ -406,7 +406,7 @@ window.editRegistration = (id) => {
   f.querySelector('h2').textContent = 'Editar cadastro';
   f.person.value = r.person; f.city.value = r.city; f.phone.value = r.phone || '';
   f.date.value = r.date; f.time.value = r.time;
-  f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
+  openModal('reg-modal');
 };
 window.delRegistration = async (id, btn) => {
   if (!confirmDelete(btn, 'Apagar')) return; try {
@@ -527,49 +527,52 @@ function updatePendingFields() {
   if (f.pending_due_date) f.pending_due_date.required = on;
 }
 $('#stl-has-pending').addEventListener('change', updatePendingFields);
-// Janela flutuante do acerto: abre por cima da tela (Novo acerto e
-// Editar), fecha no ✕, no Cancelar, tocando fora ou com Esc. A altura
-// acompanha a área visível (visualViewport), então o teclado do celular
-// encolhe a janela sem cobrir o rodapé com Salvar/Cancelar.
-function syncSettlementModalViewport() {
-  const overlay = $('#stl-modal');
-  if (!overlay || overlay.classList.contains('hidden')) return;
+// Janelas flutuantes de débito, cadastro e acerto: abrem por cima da
+// tela (Novo e Editar), fecham no ✕, no Cancelar, tocando fora ou com
+// Esc. A altura acompanha a área visível (visualViewport), então o
+// teclado do celular encolhe a janela sem cobrir o rodapé com
+// Salvar/Cancelar.
+function syncModalViewports() {
   const vv = window.visualViewport;
-  overlay.style.height = vv ? vv.height + 'px' : '';
+  $$('.modal-overlay:not(.hidden)').forEach((overlay) => {
+    overlay.style.height = vv ? vv.height + 'px' : '';
+  });
 }
-function openSettlementModal(focusFirst) {
-  const overlay = $('#stl-modal');
+function openModal(overlayId, focusEl) {
+  const overlay = $('#' + overlayId);
+  if (!overlay) return;
   overlay.classList.remove('hidden');
   document.body.classList.add('modal-open');
   const body = overlay.querySelector('.modal-body');
   if (body) body.scrollTop = 0;
-  syncSettlementModalViewport();
-  if (focusFirst) {
-    const first = $('#stl-form').client;
-    if (first) first.focus({ preventScroll: true });
-  }
+  syncModalViewports();
+  if (focusEl) focusEl.focus({ preventScroll: true });
 }
-function closeSettlementModal() {
-  const overlay = $('#stl-modal');
+function closeModal(overlayId) {
+  const overlay = $('#' + overlayId);
+  if (!overlay) return;
   overlay.classList.add('hidden');
   overlay.style.height = '';
-  document.body.classList.remove('modal-open');
+  if (!document.querySelector('.modal-overlay:not(.hidden)')) {
+    document.body.classList.remove('modal-open');
+  }
 }
-$('#stl-close-btn').addEventListener('click', closeSettlementModal);
-$('#stl-cancel-btn').addEventListener('click', closeSettlementModal);
-$('#stl-modal').addEventListener('click', (e) => { if (e.target.id === 'stl-modal') closeSettlementModal(); });
+$$('[data-close-modal]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.closeModal)));
+$$('.modal-overlay').forEach((overlay) => overlay.addEventListener('click', (e) => {
+  if (e.target === overlay) closeModal(overlay.id);
+}));
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('#stl-modal').classList.contains('hidden')) closeSettlementModal();
+  if (e.key === 'Escape') $$('.modal-overlay:not(.hidden)').forEach((overlay) => closeModal(overlay.id));
 });
 if (window.visualViewport) {
-  window.visualViewport.addEventListener('resize', syncSettlementModalViewport);
-  window.visualViewport.addEventListener('scroll', syncSettlementModalViewport);
+  window.visualViewport.addEventListener('resize', syncModalViewports);
+  window.visualViewport.addEventListener('scroll', syncModalViewports);
 }
 $('#stl-new-btn').addEventListener('click', () => {
   editing.settlements = null;
   $('#stl-form').querySelector('h2').textContent = 'Novo acerto';
   $('#stl-form').reset(); updatePendingFields(); updateSettlementCommissionPreview();
-  openSettlementModal(true);
+  openModal('stl-modal', $('#stl-form').client);
 });
 $('#stl-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -590,7 +593,7 @@ $('#stl-form').addEventListener('submit', async (e) => {
   try {
     if (editing.settlements) await api('/api/settlements/' + editing.settlements, { method: 'PATCH', body });
     else await api('/api/settlements', { method: 'POST', body });
-    closeSettlementModal(); toast(body.pending_amount ? 'Acerto salvo ✓ Pendente lançado em Débitos' : 'Acerto salvo ✓'); loadSettlements(); loadClosing(); loadPayments(); loadDashboard();
+    closeModal('stl-modal'); toast(body.pending_amount ? 'Acerto salvo ✓ Pendente lançado em Débitos' : 'Acerto salvo ✓'); loadSettlements(); loadClosing(); loadPayments(); loadDashboard();
   } catch (err) { toast(err.message); }
 });
 window.editSettlement = (id) => {
@@ -608,7 +611,7 @@ window.editSettlement = (id) => {
   f.pending_due_date.value = s.pending_due_date || '';
   updatePendingFields();
   f.querySelector(`input[name="renewed_bag"][value="${s.debt_payment ? 'debt' : s.renewed_bag ? 1 : 0}"]`).checked = true; updateSettlementCommissionPreview();
-  openSettlementModal(false);
+  openModal('stl-modal');
 };
 window.delSettlement = async (id, btn) => {
   if (!confirmDelete(btn, 'Apagar')) return; try {
