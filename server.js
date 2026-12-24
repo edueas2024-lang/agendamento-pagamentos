@@ -85,6 +85,11 @@ async function initDatabase() {
   try { await db.execute('ALTER TABLE google_tokens ADD COLUMN scopes TEXT'); } catch (e) {}
   try { await db.execute('ALTER TABLE settlements ADD COLUMN week TEXT'); } catch (e) {}
   try { await db.execute('ALTER TABLE settlements ADD COLUMN debt_payment INTEGER NOT NULL DEFAULT 0'); } catch (e) {}
+  // Valor que ficou pendente no acerto (cliente não pagou tudo): gera um
+  // débito vinculado em payments (pending_payment_id), sem duplicar ao editar.
+  try { await db.execute('ALTER TABLE settlements ADD COLUMN pending_amount_cents INTEGER'); } catch (e) {}
+  try { await db.execute('ALTER TABLE settlements ADD COLUMN pending_due_date TEXT'); } catch (e) {}
+  try { await db.execute('ALTER TABLE settlements ADD COLUMN pending_payment_id INTEGER'); } catch (e) {}
   await db.execute(`CREATE TABLE IF NOT EXISTS backups (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, created_by INTEGER, data TEXT NOT NULL)`);
   await db.execute(`CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, user_id INTEGER, user_name TEXT, action TEXT NOT NULL, detail TEXT)`);
 }
@@ -130,11 +135,11 @@ app.post('/api/auth/logout', (req, res) => { req.session.destroy(() => res.json(
 app.get('/api/auth/me', async (req, res) => { if (!req.session.userId) return res.json({ user: null }); res.json({ user: publicUser(await dbGet('SELECT id, name, username, created_at FROM users WHERE id = ?', [req.session.userId])) }); });
 const paymentSelect = `SELECT p.*, u.name AS created_by_name FROM payments p LEFT JOIN users u ON u.id = p.created_by`;
 const regSelect = `SELECT r.*, u.name AS created_by_name FROM registrations r LEFT JOIN users u ON u.id = r.created_by`;
-const stSelect = `SELECT s.*, u.name AS created_by_name FROM settlements s LEFT JOIN users u ON u.id = s.created_by`;
+const stSelect = `SELECT s.*, u.name AS created_by_name, pp.paid AS pending_paid FROM settlements s LEFT JOIN users u ON u.id = s.created_by LEFT JOIN payments pp ON pp.id = s.pending_payment_id`;
 app.get('/api/payments', requireAuth, async (req, res) => { const { search = '', city = '', week = '' } = req.query; let rows = await dbAll(paymentSelect + ' ORDER BY due_date ASC, id DESC'); if (search) { const s = String(search).toLowerCase(); rows = rows.filter((r) => r.person.toLowerCase().includes(s) || r.city.toLowerCase().includes(s)); } const weeks = [...new Set(rows.map((r) => (r.week || '').trim()).filter(Boolean))]; if (city) rows = rows.filter((r) => r.city === city); if (week) rows = rows.filter((r) => (r.week || '').trim() === week); const today = todayISO();   const pending = rows.filter((r) => !r.paid); res.json({ items: withCreator(rows).map((r) => ({ ...r, whatsapp: r.phone ? waLink(r.phone) : null })), summary: { total_receivable_cents: pending.reduce((a, r) => a + r.amount_cents, 0), overdue: pending.filter((r) => r.due_date < today).length, due_today: pending.filter((r) => r.due_date === today).length } }); });
 app.post('/api/payments', requireAuth, async (req, res) => { const { person, city, phone, amount, due_date } = req.body || {}; if (!person || !city || !due_date) return res.status(400).json({ error: 'Preencha pessoa, cidade e data de vencimento.' }); const hasPhone = !!(phone && String(phone).trim()); const connected = await googleConnected(); const syncStatus = connected ? 'pending' : 'not_configured'; const phoneState = hasPhone ? 'none' : (connected ? 'pending' : 'not_found'); const info = await db.execute({ sql: `INSERT INTO payments (person, city, phone, amount_cents, due_date, created_by, sync_status, phone_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, args: [person.trim(), city.trim(), hasPhone ? phone.trim() : null, parseAmount(amount), due_date, req.session.userId, syncStatus, phoneState] }); const row = await dbGet(paymentSelect + ' WHERE p.id = ?', [Number(info.lastInsertRowid)]); if (connected) calendarSyncOne('payment', row).catch(() => {}); if (!hasPhone && connected) fillPhone('payment', row.id, row.person); res.status(201).json({ ok: true, item: { ...row, whatsapp: row.phone ? waLink(row.phone) : null } }); });
-app.patch('/api/payments/:id', requireAuth, async (req, res) => { const id = Number(req.params.id); const cur = await dbGet('SELECT * FROM payments WHERE id = ?', [id]); if (!cur) return res.status(404).json({ error: 'Pagamento não encontrado.' }); const b = req.body || {}; const person = b.person !== undefined ? String(b.person).trim() : cur.person; const city = b.city !== undefined ? String(b.city).trim() : cur.city; const phone = b.phone !== undefined ? (String(b.phone).trim() || null) : cur.phone; const amount = b.amount !== undefined ? parseAmount(b.amount) : cur.amount_cents; const due_date = b.due_date || cur.due_date; const paid = b.paid !== undefined ? (b.paid ? 1 : 0) : cur.paid; const connected = await googleConnected(); const syncStatus = connected ? 'pending' : 'not_configured'; const phoneState = phone ? 'none' : (connected ? 'pending' : 'not_found'); await db.execute({ sql: 'UPDATE payments SET person=?, city=?, phone=?, amount_cents=?, due_date=?, paid=?, sync_status=?, phone_state=? WHERE id=?', args: [person, city, phone, amount, due_date, paid, syncStatus, phoneState, id] }); const row = await dbGet(paymentSelect + ' WHERE p.id = ?', [id]); if (connected) calendarSyncOne('payment', row).catch(() => {}); if (!phone && connected) { fillPhone('payment', id, person); } res.json({ ok: true, item: { ...row, whatsapp: row.phone ? waLink(row.phone) : null } }); });
-app.delete('/api/payments/:id', requireAuth, async (req, res) => { const row = await dbGet('SELECT * FROM payments WHERE id = ?', [Number(req.params.id)]); if (!row) return res.status(404).json({ error: 'Pagamento não encontrado.' }); await db.execute('DELETE FROM payments WHERE id = ?', [row.id]); await logAudit(req, 'Apagou débito', row.person + ' (' + row.city + ') — R$ ' + centsToReais(row.amount_cents).replace('.', ',') + ', vencimento ' + row.due_date); if (row.google_event_id) await calendarDeleteEvent(row.google_event_id); res.json({ ok: true }); });
+app.patch('/api/payments/:id', requireAuth, async (req, res) => { const id = Number(req.params.id); const cur = await dbGet('SELECT * FROM payments WHERE id = ?', [id]); if (!cur) return res.status(404).json({ error: 'Pagamento não encontrado.' }); const b = req.body || {}; const person = b.person !== undefined ? String(b.person).trim() : cur.person; const city = b.city !== undefined ? String(b.city).trim() : cur.city; const phone = b.phone !== undefined ? (String(b.phone).trim() || null) : cur.phone; const amount = b.amount !== undefined ? parseAmount(b.amount) : cur.amount_cents; const due_date = b.due_date || cur.due_date; const paid = b.paid !== undefined ? (b.paid ? 1 : 0) : cur.paid; const connected = await googleConnected(); const syncStatus = connected ? 'pending' : 'not_configured'; const phoneState = phone ? 'none' : (connected ? 'pending' : 'not_found'); await db.execute({ sql: 'UPDATE payments SET person=?, city=?, phone=?, amount_cents=?, due_date=?, paid=?, sync_status=?, phone_state=? WHERE id=?', args: [person, city, phone, amount, due_date, paid, syncStatus, phoneState, id] }); await db.execute({ sql: 'UPDATE settlements SET pending_amount_cents = ?, pending_due_date = ? WHERE pending_payment_id = ?', args: [amount, due_date, id] }); const row = await dbGet(paymentSelect + ' WHERE p.id = ?', [id]); if (connected) calendarSyncOne('payment', row).catch(() => {}); if (!phone && connected) { fillPhone('payment', id, person); } res.json({ ok: true, item: { ...row, whatsapp: row.phone ? waLink(row.phone) : null } }); });
+app.delete('/api/payments/:id', requireAuth, async (req, res) => { const row = await dbGet('SELECT * FROM payments WHERE id = ?', [Number(req.params.id)]); if (!row) return res.status(404).json({ error: 'Pagamento não encontrado.' }); await db.execute('DELETE FROM payments WHERE id = ?', [row.id]); await db.execute('UPDATE settlements SET pending_amount_cents = NULL, pending_due_date = NULL, pending_payment_id = NULL WHERE pending_payment_id = ?', [row.id]); await logAudit(req, 'Apagou débito', row.person + ' (' + row.city + ') — R$ ' + centsToReais(row.amount_cents).replace('.', ',') + ', vencimento ' + row.due_date); if (row.google_event_id) await calendarDeleteEvent(row.google_event_id); res.json({ ok: true }); });
 app.post('/api/payments/lookup-phones', requireAuth, async (req, res) => { if (!(await googleConnected())) return res.status(400).json({ error: 'Google Contatos não configurado/conectado.' }); const rows = await dbAll("SELECT id, person FROM payments WHERE (phone IS NULL OR phone='') AND paid=0"); for (const r of rows) { await db.execute({ sql: "UPDATE payments SET phone_state='pending' WHERE id=?", args: [r.id] }); fillPhone('payment', r.id, r.person); } res.json({ ok: true, queued: rows.length }); });
 app.get('/api/registrations', requireAuth, async (req, res) => { const { search = '', city = '', week = '' } = req.query; let rows = await dbAll(regSelect + ' ORDER BY date ASC, time ASC, id DESC'); if (search) { const s = String(search).toLowerCase(); rows = rows.filter((r) => r.person.toLowerCase().includes(s) || r.city.toLowerCase().includes(s)); } const weeks = [...new Set(rows.map((r) => (r.week || '').trim()).filter(Boolean))]; if (city) rows = rows.filter((r) => r.city === city); if (week) rows = rows.filter((r) => (r.week || '').trim() === week);   res.json({ items: withCreator(rows).map((r) => ({ ...r, whatsapp: r.phone ? waLink(r.phone) : null })) }); });
 app.post('/api/registrations', requireAuth, async (req, res) => { const { person, city, phone, date, time } = req.body || {}; if (!person || !city || !date || !time) return res.status(400).json({ error: 'Preencha pessoa, cidade, data e hora.' }); const hasPhone = !!(phone && String(phone).trim()); const connected = await googleConnected(); const syncStatus = connected ? 'pending' : 'not_configured'; const phoneState = hasPhone ? 'none' : (connected ? 'pending' : 'not_found'); const info = await db.execute({ sql: `INSERT INTO registrations (person, city, phone, date, time, created_by, sync_status, phone_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, args: [person.trim(), city.trim(), hasPhone ? phone.trim() : null, date, time, req.session.userId, syncStatus, phoneState] }); const row = await dbGet(regSelect + ' WHERE r.id = ?', [Number(info.lastInsertRowid)]); if (connected) calendarSyncOne('registration', row).catch(() => {}); if (!hasPhone && connected) fillPhone('registration', row.id, row.person); res.status(201).json({ ok: true, item: { ...row, whatsapp: row.phone ? waLink(row.phone) : null } }); });
@@ -145,16 +150,236 @@ function commissionFor(totalCents) { const total = totalCents / 100; let percent
 // A porcentagem da comissão vem da SOMA de todos os acertos da semana (regra confirmada por Eduardo em 22/12/2026), não de cada acerto separado.
 function settlementView(r, weekTotalCents) { const total = (r.amount1_cents || 0) + (r.amount2_cents || 0); const percent = commissionFor(weekTotalCents != null ? weekTotalCents : total).percent; const commission_cents = Math.round(total * percent / 100); return { ...r, total_cents: total, week_total_cents: weekTotalCents != null ? weekTotalCents : total, commission_percent: percent, commission_cents, net_cents: total - commission_cents }; }
 async function weekTotalCents(week) { const w = String(week || '').trim(); const rows = await dbAll('SELECT week, amount1_cents, amount2_cents FROM settlements'); return rows.filter((r) => String(r.week || '').trim() === w).reduce((a, r) => a + (r.amount1_cents || 0) + (r.amount2_cents || 0), 0); }
-app.get('/api/settlements', requireAuth, async (req, res) => { const { city = '', week = '' } = req.query; let rows = await dbAll(stSelect + ' ORDER BY date DESC, id DESC'); const weeks = [...new Set(rows.map((r) => (r.week || '').trim()).filter(Boolean))]; const weekTotals = {}; for (const r of rows) { const k = (r.week || '').trim(); weekTotals[k] = (weekTotals[k] || 0) + (r.amount1_cents || 0) + (r.amount2_cents || 0); } if (city) rows = rows.filter((r) => r.city === city); if (week) rows = rows.filter((r) => (r.week || '').trim() === week);   const items = withCreator(rows).map((r) => settlementView(r, weekTotals[(r.week || '').trim()] || 0)); const byCity = {}; for (const it of items) { byCity[it.city] = byCity[it.city] || []; byCity[it.city].push(it); } res.json({ items, by_city: byCity, weeks, summary: { count: items.length, total_cents: items.reduce((a, r) => a + r.total_cents, 0), commission_cents: items.reduce((a, r) => a + (r.commission_cents || 0), 0), renewed: items.filter((r) => r.renewed_bag && !r.debt_payment).length, not_renewed: items.filter((r) => !r.renewed_bag && !r.debt_payment).length, debt_payments: items.filter((r) => r.debt_payment).length }, cities: CITIES, methods: METHODS }); });
-app.post('/api/settlements', requireAuth, async (req, res) => { const b = req.body || {}; if (!b.client || !b.city || !b.method1 || !b.date) { return res.status(400).json({ error: 'Preencha cliente, cidade, 1ª forma de pagamento e data do acerto.' }); } if (!CITIES.includes(b.city)) return res.status(400).json({ error: 'Cidade inválida.' }); if (!METHODS.includes(b.method1)) return res.status(400).json({ error: 'Forma de pagamento inválida.' }); const method2 = b.method2 && METHODS.includes(b.method2) ? b.method2 : null; const info = await db.execute({ sql: `INSERT INTO settlements (client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, debt_payment, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args: [String(b.client).trim(), b.city, String(b.week || '').trim() || null, b.method1, parseAmount(b.amount1), method2, method2 ? parseAmount(b.amount2) : null, b.date, b.debt_payment ? 0 : (b.renewed_bag ? 1 : 0), b.debt_payment ? 1 : 0, req.session.userId] }); const row = await dbGet(stSelect + ' WHERE s.id = ?', [Number(info.lastInsertRowid)]); res.status(201).json({ ok: true, item: settlementView(row, await weekTotalCents(row.week)) }); });
-app.patch('/api/settlements/:id', requireAuth, async (req, res) => { const id = Number(req.params.id); const cur = await dbGet('SELECT * FROM settlements WHERE id = ?', [id]); if (!cur) return res.status(404).json({ error: 'Acerto não encontrado.' }); const b = req.body || {}; const method2 = b.method2 !== undefined ? (b.method2 && METHODS.includes(b.method2) ? b.method2 : null) : cur.method2; await db.execute({ sql: `UPDATE settlements SET client=?, city=?, week=?, method1=?, amount1_cents=?, method2=?, amount2_cents=?, date=?, renewed_bag=?, debt_payment=? WHERE id=?`, args: [b.client !== undefined ? String(b.client).trim() : cur.client, b.city !== undefined ? b.city : cur.city, b.week !== undefined ? (String(b.week).trim() || null) : cur.week, b.method1 !== undefined ? b.method1 : cur.method1, b.amount1 !== undefined ? parseAmount(b.amount1) : cur.amount1_cents, method2, method2 ? (b.amount2 !== undefined ? parseAmount(b.amount2) : (cur.amount2_cents || 0)) : null, b.date || cur.date, b.debt_payment ? 0 : (b.renewed_bag !== undefined ? (b.renewed_bag ? 1 : 0) : cur.renewed_bag), b.debt_payment !== undefined ? (b.debt_payment ? 1 : 0) : (cur.debt_payment || 0), id] }); const row = await dbGet(stSelect + ' WHERE s.id = ?', [id]); res.json({ ok: true, item: settlementView(row, await weekTotalCents(row.week)) }); });
-app.delete('/api/settlements/:id', requireAuth, async (req, res) => { const row = await dbGet('SELECT * FROM settlements WHERE id = ?', [Number(req.params.id)]); if (!row) return res.status(404).json({ error: 'Acerto não encontrado.' }); await db.execute('DELETE FROM settlements WHERE id = ?', [row.id]); await logAudit(req, 'Apagou acerto', row.client + ' (' + row.city + ')' + (row.week ? ' — semana ' + row.week : '') + ' — R$ ' + centsToReais((row.amount1_cents || 0) + (row.amount2_cents || 0)).replace('.', ',')); res.json({ ok: true }); });
-app.post('/api/import', requireAuth, async (req, res) => { const b = req.body || {}; const counts = { payments: 0, registrations: 0, settlements: 0 }; const me = req.session.userId; if (Array.isArray(b.payments)) { for (const p of b.payments) { if (!p.person || !p.city || !p.due_date) continue; await db.execute({ sql: 'INSERT INTO payments (person, city, phone, amount_cents, due_date, paid, created_by, sync_status, phone_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', args: [p.person, p.city, p.phone || null, parseAmount(p.amount), p.due_date, p.paid ? 1 : 0, me, 'not_configured', p.phone ? 'none' : 'not_found'] }); counts.payments++; } } if (Array.isArray(b.registrations)) { for (const r of b.registrations) { if (!r.person || !r.city || !r.date || !r.time) continue; await db.execute({ sql: 'INSERT INTO registrations (person, city, phone, date, time, done, created_by, sync_status, phone_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', args: [r.person, r.city, r.phone || null, r.date, r.time, r.done ? 1 : 0, me, 'not_configured', r.phone ? 'none' : 'not_found'] }); counts.registrations++; } } if (Array.isArray(b.settlements)) { for (const s of b.settlements) { if (!s.client || !s.city || !s.method1 || !s.date) continue; const m2 = s.method2 && METHODS.includes(s.method2) ? s.method2 : null; await db.execute({ sql: 'INSERT INTO settlements (client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, debt_payment, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', args: [s.client, s.city, String(s.week || '').trim() || null, s.method1, parseAmount(s.amount1), m2, m2 ? parseAmount(s.amount2) : null, s.date, s.debt_payment ? 0 : (s.renewed_bag ? 1 : 0), s.debt_payment ? 1 : 0, me] }); counts.settlements++; } } res.json({ ok: true, imported: counts }); });
-app.get('/api/export', requireAuth, async (req, res) => { const brl = (cents) => centsToReais(cents || 0).replace('.', ','); const payments = (await dbAll('SELECT person, city, phone, amount_cents, due_date, paid FROM payments ORDER BY due_date ASC, id ASC')).map((p) => ({ person: p.person, city: p.city, phone: p.phone || '', amount: brl(p.amount_cents), due_date: p.due_date, paid: !!p.paid })); const registrations = (await dbAll('SELECT person, city, phone, date, time, done FROM registrations ORDER BY date ASC, time ASC, id ASC')).map((r) => ({ person: r.person, city: r.city, phone: r.phone || '', date: r.date, time: r.time, done: !!r.done })); const settlements = (await dbAll('SELECT client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, debt_payment FROM settlements ORDER BY date DESC, id DESC')).map((s) => { const out = { client: s.client, city: s.city, week: s.week || '', method1: s.method1, amount1: brl(s.amount1_cents), date: s.date, renewed_bag: !!s.renewed_bag, debt_payment: !!s.debt_payment }; if (s.method2) { out.method2 = s.method2; out.amount2 = brl(s.amount2_cents); } return out; }); res.json({ payments, registrations, settlements }); });
-async function snapshotData() { const brl = (cents) => centsToReais(cents || 0).replace('.', ','); const payments = (await dbAll('SELECT person, city, phone, amount_cents, due_date, paid FROM payments ORDER BY due_date ASC, id ASC')).map((p) => ({ person: p.person, city: p.city, phone: p.phone || '', amount: brl(p.amount_cents), due_date: p.due_date, paid: !!p.paid })); const registrations = (await dbAll('SELECT person, city, phone, date, time, done FROM registrations ORDER BY date ASC, time ASC, id ASC')).map((r) => ({ person: r.person, city: r.city, phone: r.phone || '', date: r.date, time: r.time, done: !!r.done })); const settlements = (await dbAll('SELECT client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, debt_payment FROM settlements ORDER BY date DESC, id DESC')).map((s) => { const out = { client: s.client, city: s.city, week: s.week || '', method1: s.method1, amount1: brl(s.amount1_cents), date: s.date, renewed_bag: !!s.renewed_bag, debt_payment: !!s.debt_payment }; if (s.method2) { out.method2 = s.method2; out.amount2 = brl(s.amount2_cents); } return out; }); return { payments, registrations, settlements }; }
+// ---- Valor pendente do acerto ----
+// Se a cliente não pagou tudo no acerto, o valor que ficou pendente vira
+// um débito na aba Débitos (payments), vinculado ao acerto por
+// pending_payment_id: editar o acerto atualiza o mesmo débito (nunca
+// duplica), limpar o pendente ou apagar o acerto remove o débito se ele
+// ainda não foi pago, e o débito sincroniza com o Google Agenda igual
+// aos demais (calendarSyncOne) e busca o telefone nos Contatos.
+function parsePending(b, cur) {
+  const hasAmount = b.pending_amount !== undefined || b.pending_amount_cents !== undefined;
+  const hasDate = b.pending_due_date !== undefined;
+  if (!hasAmount && !hasDate && cur) {
+    return { amountCents: cur.pending_amount_cents || 0, dueDate: cur.pending_due_date || null };
+  }
+  let amountCents = 0;
+  if (b.pending_amount_cents !== undefined && b.pending_amount_cents !== null && b.pending_amount_cents !== '') {
+    amountCents = Math.round(Number(b.pending_amount_cents) || 0);
+  } else if (b.pending_amount !== undefined && b.pending_amount !== null && b.pending_amount !== '') {
+    amountCents = parseAmount(b.pending_amount);
+  } else if (!hasAmount && cur) {
+    amountCents = cur.pending_amount_cents || 0;
+  }
+  if (amountCents < 0) return { error: 'O valor pendente não pode ser negativo.' };
+  if (!amountCents) return { amountCents: 0, dueDate: null };
+  const dueDate = hasDate ? (b.pending_due_date || null) : (cur ? cur.pending_due_date : null);
+  if (!dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || Number.isNaN(Date.parse(dueDate + 'T12:00:00Z'))) {
+    return { error: 'Informe a data para pagamento do valor pendente.' };
+  }
+  return { amountCents, dueDate };
+}
+async function createPendingPayment(settlement, pending, userId) {
+  const connected = await googleConnected();
+  const info = await db.execute({
+    sql: 'INSERT INTO payments (person, city, phone, amount_cents, due_date, created_by, sync_status, phone_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    args: [settlement.client, settlement.city, null, pending.amountCents, pending.dueDate, userId, connected ? 'pending' : 'not_configured', connected ? 'pending' : 'not_found'],
+  });
+  const row = await dbGet('SELECT * FROM payments WHERE id = ?', [Number(info.lastInsertRowid)]);
+  if (connected) { calendarSyncOne('payment', row).catch(() => {}); fillPhone('payment', row.id, row.person); }
+  return row.id;
+}
+// Devolve o id do débito vinculado depois de aplicar o pendente desejado
+// (ou null quando não há pendente). Débito já pago nunca é apagado nem
+// reaberto: limpar o pendente só desfaz o vínculo, e mudar valor/data de
+// um pendente já pago gera um débito novo (o pago fica como histórico).
+async function syncPendingPayment(settlement, pending, userId) {
+  const existing = settlement.pending_payment_id
+    ? await dbGet('SELECT * FROM payments WHERE id = ?', [settlement.pending_payment_id])
+    : null;
+  if (!pending.amountCents) {
+    if (existing && !existing.paid) {
+      await db.execute('DELETE FROM payments WHERE id = ?', [existing.id]);
+      if (existing.google_event_id) await calendarDeleteEvent(existing.google_event_id);
+    }
+    return null;
+  }
+  if (existing && !existing.paid) {
+    const connected = await googleConnected();
+    await db.execute({
+      sql: 'UPDATE payments SET person=?, city=?, amount_cents=?, due_date=?, sync_status=?, phone_state=? WHERE id=?',
+      args: [settlement.client, settlement.city, pending.amountCents, pending.dueDate, connected ? 'pending' : 'not_configured', existing.phone ? 'none' : (connected ? 'pending' : 'not_found'), existing.id],
+    });
+    const row = await dbGet('SELECT * FROM payments WHERE id = ?', [existing.id]);
+    if (connected) {
+      calendarSyncOne('payment', row).catch(() => {});
+      if (!row.phone) fillPhone('payment', row.id, row.person);
+    }
+    return existing.id;
+  }
+  if (existing && existing.paid && existing.amount_cents === pending.amountCents && existing.due_date === pending.dueDate && existing.person === settlement.client && existing.city === settlement.city) {
+    return existing.id;
+  }
+  return createPendingPayment(settlement, pending, userId);
+}
+async function removePendingPayment(settlement) {
+  if (!settlement.pending_payment_id) return;
+  const existing = await dbGet('SELECT * FROM payments WHERE id = ?', [settlement.pending_payment_id]);
+  if (existing && !existing.paid) {
+    await db.execute('DELETE FROM payments WHERE id = ?', [existing.id]);
+    if (existing.google_event_id) await calendarDeleteEvent(existing.google_event_id);
+  }
+}
+// Importação/restauração de backup: o débito do pendente já vem na lista
+// de débitos do arquivo; religa o acerto a ele em vez de criar outro.
+// Se o arquivo não trouxer o débito, cria um novo.
+async function linkImportedPending(settlementIds, paymentIds, userId) {
+  const used = new Set();
+  for (const sid of settlementIds) {
+    const st = await dbGet('SELECT * FROM settlements WHERE id = ?', [sid]);
+    if (!st || !st.pending_amount_cents || st.pending_payment_id) continue;
+    let match = null;
+    for (const pid of paymentIds) {
+      if (used.has(pid)) continue;
+      const pay = await dbGet('SELECT * FROM payments WHERE id = ?', [pid]);
+      if (pay && pay.person === st.client && pay.city === st.city && pay.amount_cents === st.pending_amount_cents && pay.due_date === st.pending_due_date) { match = pay; break; }
+    }
+    const paymentId = match ? match.id : await createPendingPayment(st, { amountCents: st.pending_amount_cents, dueDate: st.pending_due_date }, userId);
+    used.add(paymentId);
+    await db.execute('UPDATE settlements SET pending_payment_id = ? WHERE id = ?', [paymentId, sid]);
+  }
+}
+app.get('/api/settlements', requireAuth, async (req, res) => { const { city = '', week = '' } = req.query; let rows = await dbAll(stSelect + ' ORDER BY date DESC, id DESC'); const weeks = [...new Set(rows.map((r) => (r.week || '').trim()).filter(Boolean))]; const weekTotals = {}; for (const r of rows) { const k = (r.week || '').trim(); weekTotals[k] = (weekTotals[k] || 0) + (r.amount1_cents || 0) + (r.amount2_cents || 0); } if (city) rows = rows.filter((r) => r.city === city); if (week) rows = rows.filter((r) => (r.week || '').trim() === week);   const items = withCreator(rows).map((r) => settlementView(r, weekTotals[(r.week || '').trim()] || 0)); const byCity = {}; for (const it of items) { byCity[it.city] = byCity[it.city] || []; byCity[it.city].push(it); } res.json({ items, by_city: byCity, weeks, summary: { count: items.length, total_cents: items.reduce((a, r) => a + r.total_cents, 0), commission_cents: items.reduce((a, r) => a + (r.commission_cents || 0), 0), renewed: items.filter((r) => r.renewed_bag && !r.debt_payment).length, not_renewed: items.filter((r) => !r.renewed_bag && !r.debt_payment).length, debt_payments: items.filter((r) => r.debt_payment).length, pending_count: items.filter((r) => r.pending_amount_cents && !r.pending_paid).length, pending_total_cents: items.filter((r) => r.pending_amount_cents && !r.pending_paid).reduce((a, r) => a + r.pending_amount_cents, 0) }, cities: CITIES, methods: METHODS }); });
+app.post('/api/settlements', requireAuth, async (req, res) => {
+  const b = req.body || {};
+  if (!b.client || !b.city || !b.method1 || !b.date) return res.status(400).json({ error: 'Preencha cliente, cidade, 1ª forma de pagamento e data do acerto.' });
+  if (!CITIES.includes(b.city)) return res.status(400).json({ error: 'Cidade inválida.' });
+  if (!METHODS.includes(b.method1)) return res.status(400).json({ error: 'Forma de pagamento inválida.' });
+  const pending = parsePending(b, null);
+  if (pending.error) return res.status(400).json({ error: pending.error });
+  const method2 = b.method2 && METHODS.includes(b.method2) ? b.method2 : null;
+  const info = await db.execute({
+    sql: 'INSERT INTO settlements (client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, debt_payment, pending_amount_cents, pending_due_date, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    args: [String(b.client).trim(), b.city, String(b.week || '').trim() || null, b.method1, parseAmount(b.amount1), method2, method2 ? parseAmount(b.amount2) : null, b.date, b.debt_payment ? 0 : (b.renewed_bag ? 1 : 0), b.debt_payment ? 1 : 0, pending.amountCents || null, pending.dueDate, req.session.userId],
+  });
+  const id = Number(info.lastInsertRowid);
+  if (pending.amountCents) {
+    const created = await dbGet('SELECT * FROM settlements WHERE id = ?', [id]);
+    const paymentId = await syncPendingPayment(created, pending, req.session.userId);
+    await db.execute('UPDATE settlements SET pending_payment_id = ? WHERE id = ?', [paymentId, id]);
+  }
+  const row = await dbGet(stSelect + ' WHERE s.id = ?', [id]);
+  res.status(201).json({ ok: true, item: settlementView(row, await weekTotalCents(row.week)) });
+});
+app.patch('/api/settlements/:id', requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  const cur = await dbGet('SELECT * FROM settlements WHERE id = ?', [id]);
+  if (!cur) return res.status(404).json({ error: 'Acerto não encontrado.' });
+  const b = req.body || {};
+  if (b.city !== undefined && !CITIES.includes(b.city)) return res.status(400).json({ error: 'Cidade inválida.' });
+  if (b.method1 !== undefined && !METHODS.includes(b.method1)) return res.status(400).json({ error: 'Forma de pagamento inválida.' });
+  const pending = parsePending(b, cur);
+  if (pending.error) return res.status(400).json({ error: pending.error });
+  const method2 = b.method2 !== undefined ? (b.method2 && METHODS.includes(b.method2) ? b.method2 : null) : cur.method2;
+  const client = b.client !== undefined ? String(b.client).trim() : cur.client;
+  const city = b.city !== undefined ? b.city : cur.city;
+  await db.execute({
+    sql: 'UPDATE settlements SET client=?, city=?, week=?, method1=?, amount1_cents=?, method2=?, amount2_cents=?, date=?, renewed_bag=?, debt_payment=?, pending_amount_cents=?, pending_due_date=? WHERE id=?',
+    args: [client, city, b.week !== undefined ? (String(b.week).trim() || null) : cur.week, b.method1 !== undefined ? b.method1 : cur.method1, b.amount1 !== undefined ? parseAmount(b.amount1) : cur.amount1_cents, method2, method2 ? (b.amount2 !== undefined ? parseAmount(b.amount2) : (cur.amount2_cents || 0)) : null, b.date || cur.date, b.debt_payment ? 0 : (b.renewed_bag !== undefined ? (b.renewed_bag ? 1 : 0) : cur.renewed_bag), b.debt_payment !== undefined ? (b.debt_payment ? 1 : 0) : (cur.debt_payment || 0), pending.amountCents || null, pending.dueDate, id],
+  });
+  // Atualiza/cria/remove o débito vinculado conforme o pendente (sem duplicar).
+  const paymentId = await syncPendingPayment({ ...cur, client, city }, pending, req.session.userId);
+  await db.execute('UPDATE settlements SET pending_payment_id = ? WHERE id = ?', [paymentId, id]);
+  const row = await dbGet(stSelect + ' WHERE s.id = ?', [id]);
+  res.json({ ok: true, item: settlementView(row, await weekTotalCents(row.week)) });
+});
+app.delete('/api/settlements/:id', requireAuth, async (req, res) => {
+  const row = await dbGet('SELECT * FROM settlements WHERE id = ?', [Number(req.params.id)]);
+  if (!row) return res.status(404).json({ error: 'Acerto não encontrado.' });
+  await removePendingPayment(row);
+  await db.execute('DELETE FROM settlements WHERE id = ?', [row.id]);
+  await logAudit(req, 'Apagou acerto', row.client + ' (' + row.city + ')' + (row.week ? ' — semana ' + row.week : '') + ' — R$ ' + centsToReais((row.amount1_cents || 0) + (row.amount2_cents || 0)).replace('.', ',') + (row.pending_amount_cents ? ' — pendente de R$ ' + centsToReais(row.pending_amount_cents).replace('.', ',') : ''));
+  res.json({ ok: true });
+});
+app.post('/api/import', requireAuth, async (req, res) => {
+  const b = req.body || {};
+  const counts = { payments: 0, registrations: 0, settlements: 0 };
+  const me = req.session.userId;
+  const paymentIds = [];
+  const settlementIds = [];
+  if (Array.isArray(b.payments)) {
+    for (const p of b.payments) {
+      if (!p.person || !p.city || !p.due_date) continue;
+      const info = await db.execute({ sql: 'INSERT INTO payments (person, city, phone, amount_cents, due_date, paid, created_by, sync_status, phone_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', args: [p.person, p.city, p.phone || null, parseAmount(p.amount), p.due_date, p.paid ? 1 : 0, me, 'not_configured', p.phone ? 'none' : 'not_found'] });
+      paymentIds.push(Number(info.lastInsertRowid));
+      counts.payments++;
+    }
+  }
+  if (Array.isArray(b.registrations)) {
+    for (const r of b.registrations) {
+      if (!r.person || !r.city || !r.date || !r.time) continue;
+      await db.execute({ sql: 'INSERT INTO registrations (person, city, phone, date, time, done, created_by, sync_status, phone_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', args: [r.person, r.city, r.phone || null, r.date, r.time, r.done ? 1 : 0, me, 'not_configured', r.phone ? 'none' : 'not_found'] });
+      counts.registrations++;
+    }
+  }
+  if (Array.isArray(b.settlements)) {
+    for (const st of b.settlements) {
+      if (!st.client || !st.city || !st.method1 || !st.date) continue;
+      const m2 = st.method2 && METHODS.includes(st.method2) ? st.method2 : null;
+      const pending = parsePending(st, null);
+      const info = await db.execute({ sql: 'INSERT INTO settlements (client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, debt_payment, pending_amount_cents, pending_due_date, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', args: [st.client, st.city, String(st.week || '').trim() || null, st.method1, parseAmount(st.amount1), m2, m2 ? parseAmount(st.amount2) : null, st.date, st.debt_payment ? 0 : (st.renewed_bag ? 1 : 0), st.debt_payment ? 1 : 0, pending.error ? null : (pending.amountCents || null), pending.error ? null : pending.dueDate, me] });
+      settlementIds.push(Number(info.lastInsertRowid));
+      counts.settlements++;
+    }
+  }
+  await linkImportedPending(settlementIds, paymentIds, me);
+  res.json({ ok: true, imported: counts });
+});
+app.get('/api/export', requireAuth, async (req, res) => { const brl = (cents) => centsToReais(cents || 0).replace('.', ','); const payments = (await dbAll('SELECT person, city, phone, amount_cents, due_date, paid FROM payments ORDER BY due_date ASC, id ASC')).map((p) => ({ person: p.person, city: p.city, phone: p.phone || '', amount: brl(p.amount_cents), due_date: p.due_date, paid: !!p.paid })); const registrations = (await dbAll('SELECT person, city, phone, date, time, done FROM registrations ORDER BY date ASC, time ASC, id ASC')).map((r) => ({ person: r.person, city: r.city, phone: r.phone || '', date: r.date, time: r.time, done: !!r.done })); const settlements = (await dbAll('SELECT client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, debt_payment, pending_amount_cents, pending_due_date FROM settlements ORDER BY date DESC, id DESC')).map((s) => { const out = { client: s.client, city: s.city, week: s.week || '', method1: s.method1, amount1: brl(s.amount1_cents), date: s.date, renewed_bag: !!s.renewed_bag, debt_payment: !!s.debt_payment }; if (s.method2) { out.method2 = s.method2; out.amount2 = brl(s.amount2_cents); } if (s.pending_amount_cents) { out.pending_amount = brl(s.pending_amount_cents); out.pending_due_date = s.pending_due_date; } return out; }); res.json({ payments, registrations, settlements }); });
+async function snapshotData() { const brl = (cents) => centsToReais(cents || 0).replace('.', ','); const payments = (await dbAll('SELECT person, city, phone, amount_cents, due_date, paid FROM payments ORDER BY due_date ASC, id ASC')).map((p) => ({ person: p.person, city: p.city, phone: p.phone || '', amount: brl(p.amount_cents), due_date: p.due_date, paid: !!p.paid })); const registrations = (await dbAll('SELECT person, city, phone, date, time, done FROM registrations ORDER BY date ASC, time ASC, id ASC')).map((r) => ({ person: r.person, city: r.city, phone: r.phone || '', date: r.date, time: r.time, done: !!r.done })); const settlements = (await dbAll('SELECT client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, debt_payment, pending_amount_cents, pending_due_date FROM settlements ORDER BY date DESC, id DESC')).map((s) => { const out = { client: s.client, city: s.city, week: s.week || '', method1: s.method1, amount1: brl(s.amount1_cents), date: s.date, renewed_bag: !!s.renewed_bag, debt_payment: !!s.debt_payment }; if (s.method2) { out.method2 = s.method2; out.amount2 = brl(s.amount2_cents); } if (s.pending_amount_cents) { out.pending_amount = brl(s.pending_amount_cents); out.pending_due_date = s.pending_due_date; } return out; }); return { payments, registrations, settlements }; }
 app.post('/api/backups', requireAuth, async (req, res) => { const data = await snapshotData(); const info = await db.execute({ sql: 'INSERT INTO backups (created_at, created_by, data) VALUES (?, ?, ?)', args: [new Date().toISOString(), req.session.userId, JSON.stringify(data)] }); await db.execute('DELETE FROM backups WHERE id NOT IN (SELECT id FROM backups ORDER BY id DESC LIMIT 10)'); res.status(201).json({ ok: true, id: Number(info.lastInsertRowid), counts: { payments: data.payments.length, registrations: data.registrations.length, settlements: data.settlements.length } }); });
 app.get('/api/backups', requireAuth, async (req, res) => { const rows = await dbAll('SELECT b.id, b.created_at, b.data, u.name AS created_by_name FROM backups b LEFT JOIN users u ON u.id = b.created_by ORDER BY b.id DESC'); res.json({ items: rows.map((r) => { let counts = { payments: 0, registrations: 0, settlements: 0 }; try { const d = JSON.parse(r.data); counts = { payments: (d.payments || []).length, registrations: (d.registrations || []).length, settlements: (d.settlements || []).length }; } catch (e) {} return { id: r.id, created_at: r.created_at, created_by_name: r.created_by_name || null, counts }; }) }); });
-app.post('/api/backups/:id/restore', requireAuth, async (req, res) => { const row = await dbGet('SELECT * FROM backups WHERE id = ?', [Number(req.params.id)]); if (!row) return res.status(404).json({ error: 'Backup não encontrado.' }); let b; try { b = JSON.parse(row.data); } catch (e) { return res.status(400).json({ error: 'Backup inválido.' }); } const me = req.session.userId; const counts = { payments: 0, registrations: 0, settlements: 0 }; await db.execute('DELETE FROM payments'); await db.execute('DELETE FROM registrations'); await db.execute('DELETE FROM settlements'); if (Array.isArray(b.payments)) { for (const p of b.payments) { if (!p.person || !p.city || !p.due_date) continue; await db.execute({ sql: 'INSERT INTO payments (person, city, phone, amount_cents, due_date, paid, created_by, sync_status, phone_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', args: [p.person, p.city, p.phone || null, parseAmount(p.amount), p.due_date, p.paid ? 1 : 0, me, 'not_configured', p.phone ? 'none' : 'not_found'] }); counts.payments++; } } if (Array.isArray(b.registrations)) { for (const r of b.registrations) { if (!r.person || !r.city || !r.date || !r.time) continue; await db.execute({ sql: 'INSERT INTO registrations (person, city, phone, date, time, done, created_by, sync_status, phone_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', args: [r.person, r.city, r.phone || null, r.date, r.time, r.done ? 1 : 0, me, 'not_configured', r.phone ? 'none' : 'not_found'] }); counts.registrations++; } } if (Array.isArray(b.settlements)) { for (const s of b.settlements) { if (!s.client || !s.city || !s.method1 || !s.date) continue; const m2 = s.method2 && METHODS.includes(s.method2) ? s.method2 : null; await db.execute({ sql: 'INSERT INTO settlements (client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, debt_payment, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', args: [s.client, s.city, String(s.week || '').trim() || null, s.method1, parseAmount(s.amount1), m2, m2 ? parseAmount(s.amount2) : null, s.date, s.debt_payment ? 0 : (s.renewed_bag ? 1 : 0), s.debt_payment ? 1 : 0, me] }); counts.settlements++; } } await logAudit(req, 'Restaurou backup', 'Backup #' + row.id + ' — ' + counts.payments + ' débito(s), ' + counts.registrations + ' cadastro(s), ' + counts.settlements + ' acerto(s)'); res.json({ ok: true, restored: counts }); });
+app.post('/api/backups/:id/restore', requireAuth, async (req, res) => {
+  const row = await dbGet('SELECT * FROM backups WHERE id = ?', [Number(req.params.id)]);
+  if (!row) return res.status(404).json({ error: 'Backup não encontrado.' });
+  let b;
+  try { b = JSON.parse(row.data); } catch (e) { return res.status(400).json({ error: 'Backup inválido.' }); }
+  const me = req.session.userId;
+  const counts = { payments: 0, registrations: 0, settlements: 0 };
+  const paymentIds = [];
+  const settlementIds = [];
+  await db.execute('DELETE FROM payments');
+  await db.execute('DELETE FROM registrations');
+  await db.execute('DELETE FROM settlements');
+  if (Array.isArray(b.payments)) {
+    for (const p of b.payments) {
+      if (!p.person || !p.city || !p.due_date) continue;
+      const info = await db.execute({ sql: 'INSERT INTO payments (person, city, phone, amount_cents, due_date, paid, created_by, sync_status, phone_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', args: [p.person, p.city, p.phone || null, parseAmount(p.amount), p.due_date, p.paid ? 1 : 0, me, 'not_configured', p.phone ? 'none' : 'not_found'] });
+      paymentIds.push(Number(info.lastInsertRowid));
+      counts.payments++;
+    }
+  }
+  if (Array.isArray(b.registrations)) {
+    for (const r of b.registrations) {
+      if (!r.person || !r.city || !r.date || !r.time) continue;
+      await db.execute({ sql: 'INSERT INTO registrations (person, city, phone, date, time, done, created_by, sync_status, phone_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', args: [r.person, r.city, r.phone || null, r.date, r.time, r.done ? 1 : 0, me, 'not_configured', r.phone ? 'none' : 'not_found'] });
+      counts.registrations++;
+    }
+  }
+  if (Array.isArray(b.settlements)) {
+    for (const st of b.settlements) {
+      if (!st.client || !st.city || !st.method1 || !st.date) continue;
+      const m2 = st.method2 && METHODS.includes(st.method2) ? st.method2 : null;
+      const pending = parsePending(st, null);
+      const info = await db.execute({ sql: 'INSERT INTO settlements (client, city, week, method1, amount1_cents, method2, amount2_cents, date, renewed_bag, debt_payment, pending_amount_cents, pending_due_date, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', args: [st.client, st.city, String(st.week || '').trim() || null, st.method1, parseAmount(st.amount1), m2, m2 ? parseAmount(st.amount2) : null, st.date, st.debt_payment ? 0 : (st.renewed_bag ? 1 : 0), st.debt_payment ? 1 : 0, pending.error ? null : (pending.amountCents || null), pending.error ? null : pending.dueDate, me] });
+      settlementIds.push(Number(info.lastInsertRowid));
+      counts.settlements++;
+    }
+  }
+  await linkImportedPending(settlementIds, paymentIds, me);
+  await logAudit(req, 'Restaurou backup', 'Backup #' + row.id + ' — ' + counts.payments + ' débito(s), ' + counts.registrations + ' cadastro(s), ' + counts.settlements + ' acerto(s)');
+  res.json({ ok: true, restored: counts });
+});
 app.delete('/api/backups/:id', requireAuth, async (req, res) => { const info = await db.execute('DELETE FROM backups WHERE id = ?', [Number(req.params.id)]); if (!info.rowsAffected) return res.status(404).json({ error: 'Backup não encontrado.' }); await logAudit(req, 'Apagou backup', 'Backup #' + Number(req.params.id)); res.json({ ok: true }); });
 app.get('/api/google/status', requireAuth, async (req, res) => { const token = await dbGet('SELECT * FROM google_tokens WHERE id = 1'); const meta = await dbGet('SELECT * FROM sync_meta WHERE id = 1'); res.json({ configured: googleConfigured(), connected: await googleConnected(), email: token ? token.email : null, last_sync_at: meta ? meta.last_sync_at : null, last_error: meta ? meta.last_error : null, pending: await pendingSyncCount() }); });
 app.get('/auth/google', requireAuth, (req, res) => { if (!googleConfigured()) return res.status(400).send('Google não configurado. Defina GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET e GOOGLE_REDIRECT_URI.'); const auth = oauthClient(); const url = auth.generateAuthUrl({ access_type: 'offline', prompt: 'consent', scope: ['https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/contacts.readonly' , 'openid', 'email'] }); res.redirect(url); });

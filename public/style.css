@@ -247,3 +247,9 @@ body.dark #dash-week, body.dark #stl-week-filter { background-color: #1d0d16; co
 body.dark .rank-pos { color: #ff7fab; }
 .rank-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-value { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Valor pendente do acerto: selo âmbar no cartão e campos no formulário */
+.tag.pending { background: #fdf0d5; color: #8a5a00; }
+body.dark .tag.pending { background: #453311; color: #f5cd72; }
+#stl-pending-fields { margin-top: 8px; }
+#stl-pending-fields p { margin: 0 0 4px; }

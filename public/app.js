@@ -482,7 +482,7 @@ window.openClientHistory = async (name) => {
       </div>
       ${abertos.length ? `<div class="group-title">Débitos em aberto (${abertos.length}) — ${money(abertos.reduce((a, x) => a + x.amount_cents, 0))}</div>` + abertos.map((x) => `<div class="dash-row"><div>Vence ${fmtDate(x.due_date)}</div><strong>${money(x.amount_cents)}</strong></div>`).join('') : '<p class="muted small">Nenhum débito em aberto. ✓</p>'}
       <div class="group-title">Acertos recentes</div>
-      ${acertos.length ? acertos.map((x) => `<div class="dash-row"><div>${x.week ? 'Semana ' + esc(x.week) : fmtDate(x.date)} ${x.debt_payment ? '<span class="tag">Pagamento de débito</span>' : x.renewed_bag ? '<span class="tag green">Renovou a sacola</span>' : '<span class="tag red">Não renovou</span>'}</div><strong>${money(x.total_cents)}</strong></div>`).join('') : '<p class="muted small">Nenhum acerto lançado ainda.</p>'}
+      ${acertos.length ? acertos.map((x) => `<div class="dash-row"><div>${x.week ? 'Semana ' + esc(x.week) : fmtDate(x.date)} ${x.debt_payment ? '<span class="tag">Pagamento de débito</span>' : x.renewed_bag ? '<span class="tag green">Renovou a sacola</span>' : '<span class="tag red">Não renovou</span>'}${x.pending_amount_cents && !x.pending_paid ? ` <span class="tag pending">Pendente: ${money(x.pending_amount_cents)}</span>` : ''}</div><strong>${money(x.total_cents)}</strong></div>`).join('') : '<p class="muted small">Nenhum acerto lançado ainda.</p>'}
       ${wa ? `<a class="hist-wa" href="${wa}" target="_blank" rel="noopener">Chamar no WhatsApp</a>` : ''}`;
   } catch (err) { body.innerHTML = '<p class="muted">Não consegui carregar o histórico agora.</p>'; }
 };
@@ -497,7 +497,7 @@ async function loadSettlements() {
   $('#stl-total').textContent = money(summary.total_cents); const stlComm = $('#stl-commission'); if (stlComm) stlComm.textContent = money(summary.commission_cents || 0);
   $('#stl-renewed').textContent = summary.renewed;
   $('#stl-not-renewed').textContent = summary.not_renewed;
-  const debtNote = $('#stl-debt-note'); if (debtNote) debtNote.textContent = summary.debt_payments ? summary.debt_payments + ' pagamento(s) de débito (fora da conta de renovação)' : '';
+  const debtNote = $('#stl-debt-note'); if (debtNote) { const notes = []; if (summary.debt_payments) notes.push(summary.debt_payments + ' pagamento(s) de débito (fora da conta de renovação)'); if (summary.pending_count) notes.push(summary.pending_count + ' acerto(s) com valor pendente em aberto — ' + money(summary.pending_total_cents || 0) + ' (em Débitos)'); debtNote.textContent = notes.join(' • '); }
   const groups = Object.keys(by_city);
   $('#stl-list').innerHTML = groups.length ? groups.map((c) => `
     <div class="group-title">${esc(c)} (${by_city[c].length})</div>` +
@@ -509,6 +509,7 @@ async function loadSettlements() {
         <span class="tag">${esc(s.method1)} — ${money(s.amount1_cents)}</span>
         ${s.method2 ? `<span class="tag">${esc(s.method2)} — ${money(s.amount2_cents || 0)}</span>` : ''}
         ${s.debt_payment ? '<span class="tag">Pagamento de débito</span>' : s.renewed_bag ? '<span class="tag green">Renovou a sacola</span>' : '<span class="tag red">Não renovou a sacola</span>'}
+        ${s.pending_amount_cents ? (s.pending_paid ? `<span class="tag green">Pendente pago: ${money(s.pending_amount_cents)}</span>` : `<span class="tag pending">Ficou pendente: ${money(s.pending_amount_cents)}${s.pending_due_date ? ' — vence ' + fmtDate(s.pending_due_date) : ''}</span>`) : ''}
         <br>Lançado por: ${esc(s.created_by_name || '—')}</div>
       <div class="actions">
         <button class="btn" type="button" onclick="editSettlement(${s.id})">Editar</button>
@@ -517,25 +518,41 @@ async function loadSettlements() {
   window._settlements = Object.values(by_city).flat();
 }
 $('#stl-city-filter').addEventListener('change', loadSettlements); $('#stl-week-filter').addEventListener('change', loadSettlements); $('#stl-search').addEventListener('input', loadSettlements);
+function updatePendingFields() {
+  const f = $('#stl-form');
+  const on = !!(f.has_pending && f.has_pending.checked);
+  const box = $('#stl-pending-fields');
+  if (box) box.classList.toggle('hidden', !on);
+  if (f.pending_amount) f.pending_amount.required = on;
+  if (f.pending_due_date) f.pending_due_date.required = on;
+}
+$('#stl-has-pending').addEventListener('change', updatePendingFields);
 $('#stl-new-btn').addEventListener('click', () => {
   editing.settlements = null;
   $('#stl-form').querySelector('h2').textContent = 'Novo acerto';
-  $('#stl-form').reset(); updateSettlementCommissionPreview();
+  $('#stl-form').reset(); updatePendingFields(); updateSettlementCommissionPreview();
   $('#stl-form').classList.remove('hidden');
 });
 $('#stl-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
+  const hasPending = f.get('has_pending') === 'on';
+  if (hasPending && (!parseBRLInput(f.get('pending_amount')) || !f.get('pending_due_date'))) {
+    toast('Informe quanto ficou pendente e a data para pagamento.');
+    return;
+  }
   const body = {
     client: f.get('client'), city: f.get('city'), week: f.get('week'), method1: f.get('method1'),
     amount1: f.get('amount1'), method2: f.get('method2') || null,
     amount2: f.get('amount2') || null, date: f.get('date'),
     renewed_bag: f.get('renewed_bag') === '1', debt_payment: f.get('renewed_bag') === 'debt',
+    pending_amount: hasPending ? f.get('pending_amount') : null,
+    pending_due_date: hasPending ? f.get('pending_due_date') : null,
   };
   try {
     if (editing.settlements) await api('/api/settlements/' + editing.settlements, { method: 'PATCH', body });
     else await api('/api/settlements', { method: 'POST', body });
-    e.target.classList.add('hidden'); toast('Acerto salvo ✓'); loadSettlements(); loadClosing();
+    e.target.classList.add('hidden'); toast(body.pending_amount ? 'Acerto salvo ✓ Pendente lançado em Débitos' : 'Acerto salvo ✓'); loadSettlements(); loadClosing(); loadPayments(); loadDashboard();
   } catch (err) { toast(err.message); }
 });
 window.editSettlement = (id) => {
@@ -548,12 +565,16 @@ window.editSettlement = (id) => {
   f.amount1.value = fmtBRL(s.amount1_cents);
   f.method2.value = s.method2 || ''; f.amount2.value = s.amount2_cents ? fmtBRL(s.amount2_cents) : '';
   f.date.value = s.date; f.week.value = s.week || '';
+  f.has_pending.checked = !!s.pending_amount_cents;
+  f.pending_amount.value = s.pending_amount_cents ? fmtBRL(s.pending_amount_cents) : '';
+  f.pending_due_date.value = s.pending_due_date || '';
+  updatePendingFields();
   f.querySelector(`input[name="renewed_bag"][value="${s.debt_payment ? 'debt' : s.renewed_bag ? 1 : 0}"]`).checked = true; updateSettlementCommissionPreview();
   f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
 };
 window.delSettlement = async (id, btn) => {
   if (!confirmDelete(btn, 'Apagar')) return; try {
-  await api('/api/settlements/' + id, { method: 'DELETE' }); toast('Acerto apagado'); loadSettlements(); loadClosing(); } catch (err) { toast('Não foi possível apagar: ' + err.message); }
+  await api('/api/settlements/' + id, { method: 'DELETE' }); toast('Acerto apagado'); loadSettlements(); loadClosing(); loadPayments(); loadDashboard(); } catch (err) { toast('Não foi possível apagar: ' + err.message); }
 };
 
 if (new URLSearchParams(location.search).get('google') === 'connected') {
