@@ -321,7 +321,44 @@ body.dark #login-view { background: #fffafc; color: #2b1220; }
 body.dark .login-field input { background: #fff; color: #2b1220; border-color: #f3d7e1; }
 body.dark .login-submit { background: linear-gradient(90deg, #f72c7d, #c2185b); color: #fff; }
 
-/* Nome da cliente nos cartões de Acerto em preto (bem legível);
-   no modo escuro, branco para continuar legível no cartão escuro. */
-#stl-list .item .name.hist { color: #000; }
-body.dark #stl-list .item .name.hist { color: #fff; }
+/* Nomes dos clientes e valores em PRETO em todas as abas (Dashboard,
+   Débitos, Cadastros, Acertos e Desistências), bem legível; no modo
+   escuro, branco para não sumir no cartão escuro. Selos/badges (.tag,
+   .badge) continuam coloridos, e o total do hero continua branco
+   sobre o fundo rosa, onde preto não seria legível. */
+.item .name,
+.name.hist,
+strong.hist,
+.rank-name strong,
+#dash-next-regs .dash-row strong,
+.hist-head .name,
+.item .value,
+.item .top .commission,
+.item .commission-box,
+.sum strong,
+.sum.warn strong,
+.sum.ok strong,
+.rank-value,
+.dash-row strong,
+.hist-stat .val,
+#des-list .item > .muted.small:last-child,
+#dash-by-city .dash-row > .muted,
+#closing-body .dash-row > div { color: #000; }
+body.dark .item .name,
+body.dark .name.hist,
+body.dark strong.hist,
+body.dark .rank-name strong,
+body.dark #dash-next-regs .dash-row strong,
+body.dark .hist-head .name,
+body.dark .item .value,
+body.dark .item .top .commission,
+body.dark .item .commission-box,
+body.dark .sum strong,
+body.dark .sum.warn strong,
+body.dark .sum.ok strong,
+body.dark .rank-value,
+body.dark .dash-row strong,
+body.dark .hist-stat .val,
+body.dark #des-list .item > .muted.small:last-child,
+body.dark #dash-by-city .dash-row > .muted,
+body.dark #closing-body .dash-row > div { color: #fff; }
