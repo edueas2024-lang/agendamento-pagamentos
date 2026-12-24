@@ -253,3 +253,24 @@ body.dark .rank-pos { color: #ff7fab; }
 body.dark .tag.pending { background: #453311; color: #f5cd72; }
 #stl-pending-fields { margin-top: 8px; }
 #stl-pending-fields p { margin: 0 0 4px; }
+
+/* Janela flutuante do acerto (Novo acerto / Editar acerto): abre por cima
+   da tela, com rolagem interna e Salvar/Cancelar sempre visíveis no
+   rodapé — o teclado do celular encolhe a janela (100dvh), sem cobrir
+   o botão Salvar. */
+body.modal-open { overflow: hidden; }
+.modal-overlay { position: fixed; inset: 0; background: rgba(60,10,30,.45); z-index: 70; display: flex; align-items: flex-end; justify-content: center; }
+.modal-overlay.hidden { display: none; }
+#stl-form { width: 100%; max-width: 560px; max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); margin: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 24px 24px 0 0; padding: 0; }
+.modal-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 8px; }
+.modal-head h2 { margin: 0; font-size: 16px; }
+.modal-close { flex: none; border: 0; background: #fdeef4; color: var(--pink-dark); width: 34px; height: 34px; border-radius: 50%; font-size: 15px; cursor: pointer; }
+.modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 16px 16px; }
+.modal-foot { flex: none; gap: 8px; border-top: 1px solid var(--border); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--card); }
+.modal-foot .btn.primary { flex: 1; }
+@media (min-width: 640px) {
+  .modal-overlay { align-items: center; padding: 16px; }
+  #stl-form { border-radius: 24px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+}
+body.dark .modal-close { background: #301627; color: #ffb3c9; }
+body.dark .modal-foot { background: #25111c; }

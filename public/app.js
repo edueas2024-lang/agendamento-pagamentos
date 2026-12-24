@@ -527,11 +527,49 @@ function updatePendingFields() {
   if (f.pending_due_date) f.pending_due_date.required = on;
 }
 $('#stl-has-pending').addEventListener('change', updatePendingFields);
+// Janela flutuante do acerto: abre por cima da tela (Novo acerto e
+// Editar), fecha no ✕, no Cancelar, tocando fora ou com Esc. A altura
+// acompanha a área visível (visualViewport), então o teclado do celular
+// encolhe a janela sem cobrir o rodapé com Salvar/Cancelar.
+function syncSettlementModalViewport() {
+  const overlay = $('#stl-modal');
+  if (!overlay || overlay.classList.contains('hidden')) return;
+  const vv = window.visualViewport;
+  overlay.style.height = vv ? vv.height + 'px' : '';
+}
+function openSettlementModal(focusFirst) {
+  const overlay = $('#stl-modal');
+  overlay.classList.remove('hidden');
+  document.body.classList.add('modal-open');
+  const body = overlay.querySelector('.modal-body');
+  if (body) body.scrollTop = 0;
+  syncSettlementModalViewport();
+  if (focusFirst) {
+    const first = $('#stl-form').client;
+    if (first) first.focus({ preventScroll: true });
+  }
+}
+function closeSettlementModal() {
+  const overlay = $('#stl-modal');
+  overlay.classList.add('hidden');
+  overlay.style.height = '';
+  document.body.classList.remove('modal-open');
+}
+$('#stl-close-btn').addEventListener('click', closeSettlementModal);
+$('#stl-cancel-btn').addEventListener('click', closeSettlementModal);
+$('#stl-modal').addEventListener('click', (e) => { if (e.target.id === 'stl-modal') closeSettlementModal(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('#stl-modal').classList.contains('hidden')) closeSettlementModal();
+});
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncSettlementModalViewport);
+  window.visualViewport.addEventListener('scroll', syncSettlementModalViewport);
+}
 $('#stl-new-btn').addEventListener('click', () => {
   editing.settlements = null;
   $('#stl-form').querySelector('h2').textContent = 'Novo acerto';
   $('#stl-form').reset(); updatePendingFields(); updateSettlementCommissionPreview();
-  $('#stl-form').classList.remove('hidden');
+  openSettlementModal(true);
 });
 $('#stl-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -552,7 +590,7 @@ $('#stl-form').addEventListener('submit', async (e) => {
   try {
     if (editing.settlements) await api('/api/settlements/' + editing.settlements, { method: 'PATCH', body });
     else await api('/api/settlements', { method: 'POST', body });
-    e.target.classList.add('hidden'); toast(body.pending_amount ? 'Acerto salvo ✓ Pendente lançado em Débitos' : 'Acerto salvo ✓'); loadSettlements(); loadClosing(); loadPayments(); loadDashboard();
+    closeSettlementModal(); toast(body.pending_amount ? 'Acerto salvo ✓ Pendente lançado em Débitos' : 'Acerto salvo ✓'); loadSettlements(); loadClosing(); loadPayments(); loadDashboard();
   } catch (err) { toast(err.message); }
 });
 window.editSettlement = (id) => {
@@ -570,7 +608,7 @@ window.editSettlement = (id) => {
   f.pending_due_date.value = s.pending_due_date || '';
   updatePendingFields();
   f.querySelector(`input[name="renewed_bag"][value="${s.debt_payment ? 'debt' : s.renewed_bag ? 1 : 0}"]`).checked = true; updateSettlementCommissionPreview();
-  f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth' });
+  openSettlementModal(false);
 };
 window.delSettlement = async (id, btn) => {
   if (!confirmDelete(btn, 'Apagar')) return; try {
