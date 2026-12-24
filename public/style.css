@@ -362,3 +362,27 @@ body.dark .hist-stat .val,
 body.dark #des-list .item > .muted.small:last-child,
 body.dark #dash-by-city .dash-row > .muted,
 body.dark #closing-body .dash-row > div { color: #fff; }
+
+/* Tela de entrada encaixada na tela do celular (pedido de Eduardo em
+   24/12/2026): tudo proporcional à altura da tela (dvh), sem rolagem e
+   sem cortar, mantendo o visual aprovado. Em telas bem baixas, o rodapé
+   decorativo some para os campos e o botão continuarem visíveis. */
+#login-view { min-height: 100dvh; display: flex; flex-direction: column; }
+#login-view.hidden { display: none; }
+.login-cover { padding: 2.5dvh 24px 3dvh; flex: none; }
+.login-symbol { width: clamp(56px, 11dvh, 104px); }
+.login-welcome { margin-top: 8px; font-size: 12px; }
+.login-tagline { margin-top: 4px; font-size: 15px; }
+.login-body { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 16px 24px; }
+.login-brand-mark { width: clamp(24px, 4dvh, 36px); }
+.login-brand-name { font-size: clamp(28px, 4.6dvh, 40px); }
+.login-subtitle-row { margin-top: 6px; font-size: 16px; }
+#login-title { margin-top: 12px; font-size: clamp(20px, 3.2dvh, 28px); }
+#login-form, #register-form { margin-top: 16px; gap: 12px; }
+.login-field input { padding-top: 12px; padding-bottom: 12px; }
+.login-submit { padding: 14px 16px; }
+.login-switch { margin-top: 16px; }
+.login-footer { margin-top: 16px; }
+@media (max-height: 680px) {
+  .login-footer, .login-footer-sub { display: none; }
+}
