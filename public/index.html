@@ -16,27 +16,58 @@
 </head>
 <body>
 <div id="login-view" class="hidden">
-  <div class="login-card">
-    <div class="logo">💖 Romance Favorita</div>
-    <h1>Gestão Romance</h1>
-    <p class="muted">Entre com seu usuário da equipe ou crie sua conta.</p>
-    <div class="login-tabs">
-      <button id="tab-login" class="active" type="button">Entrar</button>
-      <button id="tab-register" type="button">Criar conta</button>
+  <!-- Capa da tela de entrada, igual à prévia aprovada por Eduardo em
+       24/12/2026: topo rosa com o símbolo, fundo branco, "romance"
+       sem o "favorita", Entrar em largura total e Criar conta como link. -->
+  <div class="login-cover">
+    <svg class="login-symbol" viewBox="0 0 100 92" aria-hidden="true"><path d="M16 12 H84 L50 80 Z" fill="#fff" stroke="#fff" stroke-width="11" stroke-linejoin="round"/><path d="M50 63 C36 50 29 42 29 33.5 C29 26 34.5 21 41 21 C45.5 21 49 23.5 50 27 C51 23.5 54.5 21 59 21 C65.5 21 71 26 71 33.5 C71 42 64 50 50 63 Z" fill="#d81b60"/></svg>
+    <p class="login-welcome">— BEM-VINDA —</p>
+    <p class="login-tagline">Seu romance, suas favoritas, em um só lugar.</p>
+  </div>
+  <div class="login-body">
+    <div class="login-brand">
+      <svg class="login-brand-mark" viewBox="0 0 100 92" aria-hidden="true"><path d="M16 12 H84 L50 80 Z" fill="#ec1c6e" stroke="#ec1c6e" stroke-width="11" stroke-linejoin="round"/><path d="M50 63 C36 50 29 42 29 33.5 C29 26 34.5 21 41 21 C45.5 21 49 23.5 50 27 C51 23.5 54.5 21 59 21 C65.5 21 71 26 71 33.5 C71 42 64 50 50 63 Z" fill="#fff"/></svg>
+      <span class="login-brand-name">romance</span>
     </div>
+    <div class="login-subtitle-row"><span class="login-line"></span><span>Gestão Romance</span><span class="login-line"></span></div>
+    <p class="login-heart" aria-hidden="true">♥</p>
+    <h1 id="login-title">Acesse sua conta</h1>
+    <p id="login-subtitle" class="login-subtitle">Entre para gerenciar seu romance favorito.</p>
     <form id="login-form">
-      <label>Usuário <input name="username" required autocomplete="username"></label>
-      <label>Senha <span class="password-field"><input name="password" type="password" required autocomplete="current-password"><button class="eye-btn" type="button" aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label>
-      <button class="btn primary" type="submit">Entrar</button>
+      <div class="login-field">
+        <svg class="login-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+        <input name="username" required autocomplete="username" autocapitalize="none" placeholder="Usuário" aria-label="Usuário">
+      </div>
+      <div class="login-field">
+        <svg class="login-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1" fill="currentColor"/></svg>
+        <span class="password-field"><input name="password" type="password" required autocomplete="current-password" placeholder="Senha" aria-label="Senha"><button class="eye-btn" type="button" aria-label="Mostrar senha" title="Mostrar senha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
+      </div>
+      <button class="btn primary login-submit" type="submit">Entrar <span class="login-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 5l7 7-7 7"/></svg></span></button>
     </form>
     <form id="register-form" class="hidden">
-      <label>Nome <input name="name" required autocomplete="name"></label>
-      <label>Usuário <input name="username" required autocomplete="username"></label>
-      <label>Senha <span class="password-field"><input name="password" type="password" required minlength="4" autocomplete="new-password"><button class="eye-btn" type="button" aria-label="Mostrar senha" title="Mostrar senha">👁</button></span></label>
-      <button class="btn primary" type="submit">Criar conta</button>
-      <p class="muted small">Depois que a primeira conta existir, só quem já está dentro pode criar contas novas para a equipe.</p>
+      <div class="login-field">
+        <svg class="login-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+        <input name="name" required autocomplete="name" placeholder="Seu nome" aria-label="Seu nome">
+      </div>
+      <div class="login-field">
+        <svg class="login-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+        <input name="username" required autocomplete="username" autocapitalize="none" placeholder="Usuário" aria-label="Usuário">
+      </div>
+      <div class="login-field">
+        <svg class="login-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1" fill="currentColor"/></svg>
+        <span class="password-field"><input name="password" type="password" required minlength="4" autocomplete="new-password" placeholder="Senha" aria-label="Senha"><button class="eye-btn" type="button" aria-label="Mostrar senha" title="Mostrar senha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
+      </div>
+      <button class="btn primary login-submit" type="submit">Criar conta <span class="login-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 5l7 7-7 7"/></svg></span></button>
+      <p class="muted small login-note">Depois que a primeira conta existir, só quem já está dentro pode criar contas novas para a equipe.</p>
     </form>
     <p id="login-error" class="error"></p>
+    <p id="switch-to-register" class="login-switch">Ainda não tem uma conta? <button id="tab-register" class="login-link" type="button">Criar conta</button></p>
+    <p id="switch-to-login" class="login-switch hidden">Já tem uma conta? <button id="tab-login" class="login-link" type="button">Entrar</button></p>
+    <div class="login-footer">
+      <svg class="login-footer-mark" viewBox="0 0 100 92" aria-hidden="true"><path d="M16 12 H84 L50 80 Z" fill="#ec1c6e" stroke="#ec1c6e" stroke-width="11" stroke-linejoin="round"/><path d="M50 63 C36 50 29 42 29 33.5 C29 26 34.5 21 41 21 C45.5 21 49 23.5 50 27 C51 23.5 54.5 21 59 21 C65.5 21 71 26 71 33.5 C71 42 64 50 50 63 Z" fill="#fff"/></svg>
+      <span>romance</span>
+    </div>
+    <p class="login-footer-sub">Gestão • Organização • Romance</p>
   </div>
 </div>
 <div id="app-view" class="hidden">

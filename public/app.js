@@ -55,7 +55,9 @@ async function api(path, opts = {}) {
   return data;
 }
 
-function resetEyeButtons(form) { form.querySelectorAll('.eye-btn').forEach((btn) => { const input = btn.parentElement.querySelector('input'); if (input) input.type = 'password'; btn.classList.remove('showing'); btn.textContent = '👁'; btn.setAttribute('aria-label', 'Mostrar senha'); btn.title = 'Mostrar senha'; }); } $$('.eye-btn').forEach((btn) => btn.addEventListener('click', () => { const input = btn.parentElement.querySelector('input'); if (!input) return; const showing = input.type === 'text'; input.type = showing ? 'password' : 'text'; btn.classList.toggle('showing', !showing); btn.textContent = showing ? '👁' : '🙈'; btn.setAttribute('aria-label', showing ? 'Mostrar senha' : 'Ocultar senha'); btn.title = showing ? 'Mostrar senha' : 'Ocultar senha'; })); // ---------- auth ----------
+const EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.2A10.6 10.6 0 0 1 12 4c6.5 0 10 8 10 8a17.6 17.6 0 0 1-2.9 3.7M6.6 6.6A16.9 16.9 0 0 0 2 12s3.5 8 10 8c1.5 0 2.9-.4 4.1-1.1M9.9 9.9a3 3 0 1 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
+function resetEyeButtons(form) { form.querySelectorAll('.eye-btn').forEach((btn) => { const input = btn.parentElement.querySelector('input'); if (input) input.type = 'password'; btn.classList.remove('showing'); btn.innerHTML = EYE_SVG; btn.setAttribute('aria-label', 'Mostrar senha'); btn.title = 'Mostrar senha'; }); } $$('.eye-btn').forEach((btn) => btn.addEventListener('click', () => { const input = btn.parentElement.querySelector('input'); if (!input) return; const showing = input.type === 'text'; input.type = showing ? 'password' : 'text'; btn.classList.toggle('showing', !showing); btn.innerHTML = showing ? EYE_SVG : EYE_OFF_SVG; btn.setAttribute('aria-label', showing ? 'Mostrar senha' : 'Ocultar senha'); btn.title = showing ? 'Mostrar senha' : 'Ocultar senha'; })); // ---------- auth ----------
 function showLogin() {
   $('#login-view').classList.remove('hidden');
   $('#app-view').classList.add('hidden');
@@ -79,14 +81,18 @@ async function checkMe() {
     else showLogin();
   } catch { showLogin(); }
 }
-$('#tab-login').addEventListener('click', () => {
-  $('#tab-login').classList.add('active'); $('#tab-register').classList.remove('active');
-  $('#login-form').classList.remove('hidden'); $('#register-form').classList.add('hidden');
-});
-$('#tab-register').addEventListener('click', () => {
-  $('#tab-register').classList.add('active'); $('#tab-login').classList.remove('active');
-  $('#register-form').classList.remove('hidden'); $('#login-form').classList.add('hidden');
-});
+// Entrar/Criar conta: link embaixo do botão (prévia aprovada em 24/12/2026)
+function showAuthMode(register) {
+  $('#login-form').classList.toggle('hidden', register);
+  $('#register-form').classList.toggle('hidden', !register);
+  $('#switch-to-register').classList.toggle('hidden', register);
+  $('#switch-to-login').classList.toggle('hidden', !register);
+  $('#login-title').textContent = register ? 'Crie sua conta' : 'Acesse sua conta';
+  $('#login-subtitle').textContent = register ? 'Crie sua conta da equipe para começar.' : 'Entre para gerenciar seu romance favorito.';
+  $('#login-error').textContent = '';
+}
+$('#tab-login').addEventListener('click', () => showAuthMode(false));
+$('#tab-register').addEventListener('click', () => showAuthMode(true));
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
