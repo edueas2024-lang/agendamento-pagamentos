@@ -320,3 +320,8 @@ body.dark .modal-foot { background: #25111c; }
 body.dark #login-view { background: #fffafc; color: #2b1220; }
 body.dark .login-field input { background: #fff; color: #2b1220; border-color: #f3d7e1; }
 body.dark .login-submit { background: linear-gradient(90deg, #f72c7d, #c2185b); color: #fff; }
+
+/* Nome da cliente nos cartões de Acerto em preto (bem legível);
+   no modo escuro, branco para continuar legível no cartão escuro. */
+#stl-list .item .name.hist { color: #000; }
+body.dark #stl-list .item .name.hist { color: #fff; }
